@@ -3,8 +3,14 @@
 
 Writes resources/models/delay.bifxml (read by DelayPredictor via aGrUM's
 BIFXMLBNReader) and resources/models/delay.meta.json (window, sample counts,
-metrics). The network is written only if it beats both baselines on held-out
-days, otherwise the script exits non-zero and leaves the old model in place.
+metrics); --out DIR writes them to DIR instead, for trial runs. The network is
+written only if it beats both baselines on held-out days, otherwise the script
+exits non-zero and leaves the old model in place.
+
+--update slides the committed model's window (same length) up to yesterday,
+fetching only the new days, and also requires the new network to beat the
+committed one on the new held-out days by more than MIN_GAIN log-loss (exit 3
+otherwise). Exit 0 with nothing written if the model is already up to date.
 
 Needs pyAgrum and pandas, e.g. in a venv outside the repo:
 
@@ -62,8 +68,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "build" / "delay-cache"
-OUT_MODEL = ROOT / "resources" / "models" / "delay.bifxml"
-OUT_META = ROOT / "resources" / "models" / "delay.meta.json"
+MODELS = ROOT / "resources" / "models"
 API = "https://rata.digitraffic.fi/api/v1/trains/{date}"
 HEADERS = {"Digitraffic-User": "TrainsOnMap", "Accept-Encoding": "gzip"}
 HELSINKI = ZoneInfo("Europe/Helsinki")
@@ -71,6 +76,10 @@ HELSINKI = ZoneInfo("Europe/Helsinki")
 NOW_PER_RUN = 4
 TARGETS_PER_NOW = 3
 CAUSE_MIN_COUNT = 500   # rarer cause letters fold into "other"
+# --update replaces the committed network only if log-loss drops by more than this.
+# The saved BIFXML rounds probabilities, so an identical retrain still "wins" by ~1e-8;
+# 1e-4 is also about the gap seen between the 1- and 2-year models (a tie in practice).
+MIN_GAIN = 1e-4
 
 DELAY = ["early", "d0_3", "d3_10", "d10_20", "d20p"]
 AHEAD = ["m0_15", "m15_45", "m45_90", "m90_180", "m180p"]
@@ -289,8 +298,29 @@ def template_bn(gum, cause_labels: list[str]):
     return bn
 
 
-def evaluate(gum, bn, test, train_counts):
-    """Log-loss / Brier / calibration of the network and the two baselines."""
+def posterior_fn(gum, bn):
+    """ev (labels in INPUTS order) -> P(target_delay) list, memoised. A cause letter the
+    network has no label for (a model learned on other days) is read as "other"."""
+    ie = gum.LazyPropagation(bn)
+    ie.addTarget(TARGET)
+    causes = set(bn.variable("cause").labels())
+    cache = {}
+
+    def post(ev):
+        if ev not in cache:
+            ie.eraseAllEvidence()
+            for var, lab in zip(INPUTS, ev):
+                ie.addEvidence(var, lab if var != "cause" or lab in causes else "other")
+            ie.makeInference()
+            p = ie.posterior(TARGET)
+            cache[ev] = [p[{TARGET: l}] for l in DELAY]
+        return cache[ev]
+    return post
+
+
+def evaluate(gum, bn, test, train_counts, previous=None):
+    """Log-loss / Brier / calibration of the network, the two baselines and, if given,
+    the previous network."""
     marg = Counter(r[TARGET] for r in train_counts)
     n = sum(marg.values())
     p_marg = [(marg[l] + 1) / (n + len(DELAY)) for l in DELAY]
@@ -300,23 +330,11 @@ def evaluate(gum, bn, test, train_counts):
     p_persist = {c: [(by_cur[c][l] + 1) / (sum(by_cur[c].values()) + len(DELAY)) for l in DELAY]
                  for c in DELAY}
 
-    ie = gum.LazyPropagation(bn)
-    ie.addTarget(TARGET)
     groups = Counter((tuple(r[v] for v in INPUTS), r[TARGET]) for r in test)
-    cache = {}
-
-    def bn_post(ev):
-        if ev not in cache:
-            ie.eraseAllEvidence()
-            for var, lab in zip(INPUTS, ev):
-                ie.addEvidence(var, lab)
-            ie.makeInference()
-            post = ie.posterior(TARGET)
-            cache[ev] = [post[{TARGET: l}] for l in DELAY]
-        return cache[ev]
-
-    models = {"network": bn_post, "persistence": lambda ev: p_persist[ev[0]],
+    models = {"network": posterior_fn(gum, bn), "persistence": lambda ev: p_persist[ev[0]],
               "marginal": lambda ev: p_marg}
+    if previous is not None:
+        models["previous"] = posterior_fn(gum, previous)
     res = {}
     for name, f in models.items():
         ll = brier = 0.0
@@ -346,10 +364,33 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=20261129)
     ap.add_argument("--force", action="store_true",
                     help="write the model even if it does not beat the baselines")
+    ap.add_argument("--out", type=Path, default=MODELS,
+                    help="directory for delay.bifxml and delay.meta.json "
+                         "(default resources/models, i.e. replace the committed model)")
+    ap.add_argument("--update", action="store_true",
+                    help="slide the committed model's window up to yesterday (same length; "
+                         "--days/--end-date are ignored) and write the result only if it also "
+                         "beats the committed model on the new held-out days")
     args = ap.parse_args()
 
     import pandas as pd
     import pyagrum as gum
+
+    previous = prev_meta = None
+    if args.update:
+        prev_meta = json.loads((MODELS / "delay.meta.json").read_text())
+        first = dt.date.fromisoformat(prev_meta["window"]["first"])
+        last = dt.date.fromisoformat(prev_meta["window"]["last"])
+        yesterday = dt.date.today() - dt.timedelta(days=1)
+        if last >= yesterday:
+            print(f"model is up to date (data through {last:%d.%m.%Y})")
+            return 0
+        args.days, args.end_date = (last - first).days + 1, yesterday
+        new = sum(1 for k in range((yesterday - last).days)
+                  if not (CACHE / f"{last + dt.timedelta(days=k + 1)}.json.gz").exists())
+        print(f"updating: {(yesterday - last).days} days since {last:%d.%m.%Y} "
+              f"({new} to fetch), window {args.days} days")
+        previous = gum.loadBN(str(MODELS / "delay.bifxml"))
 
     days = [args.end_date - dt.timedelta(days=k) for k in range(args.days - 1, -1, -1)]
     split = days[len(days) - max(1, len(days) // 6)]
@@ -389,9 +430,11 @@ def main() -> int:
         print(f"  {a} -> {b}")
     print(f"parents of {TARGET}: {sorted(bn.variable(p).name() for p in bn.parents(TARGET))}")
 
-    metrics = evaluate(gum, bn, test_rows, train_rows)
+    metrics = evaluate(gum, bn, test_rows, train_rows, previous)
     print(f"\nheld-out days from {split} ({len(test_rows)} samples):")
-    for name in ("network", "persistence", "marginal"):
+    for name in ("network", "persistence", "marginal", "previous"):
+        if name not in metrics:
+            continue
         m = metrics[name]
         print(f"  {name:12s} log-loss {m['log_loss']:.4f}  Brier {m['brier']:.4f}")
     print("  calibration (mean predicted vs observed):")
@@ -413,15 +456,25 @@ def main() -> int:
         "metrics": metrics,
         "beats_baselines": beats,
     }
+    if previous is not None:
+        meta["previous"] = {"window": prev_meta["window"],
+                            "log_loss_on_new_test": metrics["previous"]["log_loss"]}
     if not beats and not args.force:
         print("\nthe network does not beat both baselines on log-loss; model not written",
               file=sys.stderr)
         return 2
-    OUT_MODEL.parent.mkdir(parents=True, exist_ok=True)
-    gum.saveBN(bn, str(OUT_MODEL))
-    OUT_META.write_text(json.dumps(meta, indent=2) + "\n")
-    print(f"\nwrote {OUT_MODEL.relative_to(ROOT)} ({OUT_MODEL.stat().st_size // 1024} KiB) "
-          f"and {OUT_META.relative_to(ROOT)}")
+    # The window slides forward, so the new test days postdate the old model's training
+    # days too: this is a fair head-to-head on data neither model learned from.
+    if previous is not None and not args.force and \
+            metrics["previous"]["log_loss"] - metrics["network"]["log_loss"] <= MIN_GAIN:
+        print(f"\nthe new network does not beat the committed one by more than {MIN_GAIN} "
+              "log-loss on the held-out days; model not written", file=sys.stderr)
+        return 3
+    out_model, out_meta = args.out / "delay.bifxml", args.out / "delay.meta.json"
+    args.out.mkdir(parents=True, exist_ok=True)
+    gum.saveBN(bn, str(out_model))
+    out_meta.write_text(json.dumps(meta, indent=2) + "\n")
+    print(f"\nwrote {out_model} ({out_model.stat().st_size // 1024} KiB) and {out_meta}")
     return 0
 
 
