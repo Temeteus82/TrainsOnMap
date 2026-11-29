@@ -5,6 +5,7 @@
 #include "DigitrafficMqttClient.h"
 #include "NetworkDiagnostics.h"
 
+#include <QFile>
 #include <QTime>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -48,10 +49,13 @@ QVector<TimetableStop> buildStops(const QJsonArray &rows)
         const QString sched = digitraffic::localTime(row.value(QStringLiteral("scheduledTime")).toString());
         const bool isArrival = row.value(QStringLiteral("type")).toString() == QLatin1String("ARRIVAL");
 
+        const QDateTime schedUtc = digitraffic::parseIso(row.value(QStringLiteral("scheduledTime")).toString());
         if (isArrival) {
+            s.scheduledArrivalUtc = schedUtc;
             s.scheduledArrival = sched;
             s.estimatedArrival = estimate(row, sched);
         } else {
+            s.scheduledDepartureUtc = schedUtc;
             s.scheduledDeparture = sched;
             s.estimatedDeparture = estimate(row, sched);
         }
@@ -166,6 +170,64 @@ TrainDetailsService::TrainDetailsService(QObject *parent, QNetworkAccessManager 
 {
     m_net->setTransferTimeout(digitraffic::kRequestTimeout);
     netdiag::logSslErrors(m_net, "TrainDetailsService");
+
+    // The learned network (scripts/train_delay_model.py), embedded only in aGrUM
+    // builds that have one; otherwise the forecast simply stays off.
+    // TRAINSONMAP_DELAY_MODEL points at another .bifxml instead — for trying a
+    // freshly trained network without rebuilding.
+    const QString model = qEnvironmentVariable("TRAINSONMAP_DELAY_MODEL",
+                                               QStringLiteral(":/models/delay.bifxml"));
+    if (DelayPredictor::isCompiledIn() && QFile::exists(model))
+        m_predictor.loadFile(model);
+}
+
+void TrainDetailsService::applyForecasts(QVector<TimetableStop> &stops,
+                                         const DelayPredictor &predictor,
+                                         const QString &trainCategory,
+                                         const QString &trainType)
+{
+    for (TimetableStop &s : stops)
+        s.delayForecast.clear();
+    if (!predictor.isAvailable() || stops.isEmpty())
+        return;
+
+    // "Now" is the last timing point (booked or passed through) with an actual
+    // time; before departure there is none and the current delay is unknown.
+    int current = -1;
+    for (int i = 0; i < stops.size(); ++i)
+        if (stops[i].sawActual)
+            current = i;
+
+    DelayEvidence base;
+    base.trainCategory = trainCategory;
+    base.trainType = trainType;
+    QDateTime reference;   // scheduled time the train is "at", for ahead_min
+    if (current >= 0) {
+        const TimetableStop &c = stops[current];
+        base.curDelayMinutes = c.delayMinutes;
+        reference = c.departed && c.scheduledDepartureUtc.isValid() ? c.scheduledDepartureUtc
+                  : (c.scheduledArrivalUtc.isValid() ? c.scheduledArrivalUtc : c.scheduledDepartureUtc);
+        for (int i = current; i >= 0; --i) {
+            if (!stops[i].causeCode.isEmpty()) {
+                base.causeCode = stops[i].causeCode;
+                break;
+            }
+        }
+    } else {
+        reference = stops.first().scheduledDepartureUtc;
+    }
+
+    for (int j = current + 1; j < stops.size(); ++j) {
+        TimetableStop &t = stops[j];
+        if (!t.stopping || t.cancelled)
+            continue;
+        DelayEvidence ev = base;
+        ev.targetScheduled = t.scheduledArrivalUtc.isValid() ? t.scheduledArrivalUtc
+                                                             : t.scheduledDepartureUtc;
+        if (reference.isValid() && ev.targetScheduled.isValid())
+            ev.aheadMinutes = std::max<qint64>(0, reference.secsTo(ev.targetScheduled) / 60);
+        t.delayForecast = predictor.predict(ev);
+    }
 }
 
 void TrainDetailsService::onStationNames()
@@ -280,6 +342,8 @@ void TrainDetailsService::applyTrainObject(const QJsonObject &train, bool live)
     const QString title = line.isEmpty() ? QStringLiteral("%1 %2").arg(type).arg(m_trainNumber)
                                          : QStringLiteral("%1 (%2)").arg(line).arg(m_trainNumber);
     const QString category = train.value(QStringLiteral("trainCategory")).toString();
+    m_trainCategory = category;
+    m_trainType = type;
     const QString op = train.value(QStringLiteral("operatorShortCode")).toString().toUpper();
     const QString subtitle = QStringLiteral("%1 · %2").arg(category, op);
     const bool cancelled = train.value(QStringLiteral("cancelled")).toBool();
@@ -484,6 +548,7 @@ void TrainDetailsService::rebuildStops()
         s.stationName = m_meta.stationLabel(s.stationShortCode);
         s.causeText = m_meta.causeText(s.causeCode, s.causeDetailedCode);
     }
+    applyForecasts(resolved, m_predictor, m_trainCategory, m_trainType);
     m_model->setStops(std::move(resolved));
 }
 
@@ -498,6 +563,8 @@ void TrainDetailsService::clear()
     m_title.clear();
     m_subtitle.clear();
     m_cancelled = false;
+    m_trainCategory.clear();
+    m_trainType.clear();
     m_stops.clear();
     m_model->clear();
     clearComposition();

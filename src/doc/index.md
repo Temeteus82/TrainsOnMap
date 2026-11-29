@@ -32,6 +32,12 @@ binds to.
 | [TimetableFilterModel](TimetableFilterModel.md) | `QSortFilterProxyModel` hiding non-stopping timing points so the timetable `ListView` virtualises. |
 | [CompositionModel](CompositionModel.md) | `QRangeModel` over `CompositionVehicle` gadgets — the carriage-order strip. |
 
+## Delay forecast
+
+| Class / File | Description |
+|--------------|-------------|
+| [DelayPredictor](DelayPredictor.md) | Per-stop delay forecast: a learned Bayesian network (BIFXML) evaluated with aGrUM's `LazyPropagation`; plus `DelayBuckets.h`, the input/output discretisation shared with the trainer. Stubbed out without aGrUM. |
+
 ## Track geometry & routing core
 
 | Class / File | Description |

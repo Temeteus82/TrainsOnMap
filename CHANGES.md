@@ -8,6 +8,58 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Delay forecast per upcoming stop (aGrUM)
+
+### ✨ Features
+- [x] New optional CMake option `TRAINSONMAP_WITH_AGRUM` (default `OFF`). When
+      on, the `trainsonmap_bayes` library (C++20, the only target that sees
+      aGrUM's headers) evaluates a BIFXML Bayesian network with aGrUM 3.4's
+      `LazyPropagation`. When off, a stub that is never available, so the rest
+      of the code has no `#ifdef`s.
+- [x] `DelayBuckets.h`: the variable contract (`cur_delay`, `target_delay`,
+      `ahead_min`, `category`, `train_type`, `hour`, `daytype`, `season`,
+      `cause`) and its bucketing, shared with the trainer.
+- [x] `TrainDetailsService::applyForecasts` fills the new `delayForecast` role
+      on upcoming, booked, non-cancelled stops (5 probabilities). Unknown inputs
+      are left as missing evidence. Results are cached on the bucketed evidence,
+      so the live MQTT rebuilds cost little.
+- [x] Timetable panel: an on-time / 3–10 / 10+ min bar with the split as text,
+      a tooltip and accessible description, and a "not official" note. New
+      `Theme.forecast*` tokens, checked at 3:1 by `scripts/check_contrast.py`.
+- [x] `TRAINSONMAP_DELAY_MODEL` env var loads another `.bifxml` without a rebuild.
+- [x] `scripts/train_delay_model.py` (pyAgrum 3.4): fetches and caches Digitraffic
+      days, folds the rows into timing points the same way `buildStops()` does,
+      samples (now, later booked stop) pairs, and learns the structure by greedy
+      hill climbing with BIC and smoothed parameters. It writes the model only if
+      it beats "delay persists" and the marginal on held-out days.
+- [x] Committed model `resources/models/delay.bifxml`: 365 days to 2026-11-28,
+      2.68 M samples, 18 arcs. `target_delay`'s parents are `cur_delay`,
+      `ahead_min` and `train_type`; time of day, season and cause add nothing on
+      top of those. On 464 k held-out samples (from 2026-09-30): log-loss
+      **0.612** vs 0.673 (persistence) and 0.831 (marginal); Brier 0.322 vs 0.349
+      and 0.421. Calibration is within about 1 point per bucket
+      (`delay.meta.json`).
+
+### ✅ Verification
+- [x] `tst_delaybuckets` (always built) pins every bucket boundary, including
+      Helsinki local time across the DST offset.
+- [x] `tst_delaypredictor` (aGrUM builds) checks the posteriors against the
+      closed form on `tests/data/delay_fixture.bifxml`, missing-evidence
+      marginalisation, unknown-cause fallback, rejection of an off-contract
+      network, which stops `applyForecasts` fills, and that the shipped model
+      passes the contract check.
+- [x] Checked in the app (macOS, live data): bars only on upcoming booked stops,
+      delay badges stay in place, and the "not official" note shows.
+- [x] 14/14 tests with aGrUM on, 13/13 with it off (macOS, Homebrew Clang).
+
+### 📋 Follow-ups
+- [ ] At the panel's default width the text after the bar is elided; the full
+      split is in the tooltip and the accessible description.
+- [ ] Weather (FMI temperature/snow) as model inputs.
+- [ ] Try the aGrUM build on Windows llvm-mingw, and decide whether CI builds it.
+
+---
+
 ## CI: the tests run on every push and pull request (R3-L8)
 
 ### ✨ Features

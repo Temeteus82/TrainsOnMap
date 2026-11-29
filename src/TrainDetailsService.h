@@ -7,6 +7,7 @@
 #include <QtQmlIntegration>
 
 #include "CompositionModel.h"
+#include "DelayPredictor.h"
 #include "FleetMetadata.h"
 #include "RailGraph.h"
 #include "TimetableModel.h"
@@ -49,6 +50,9 @@ class TrainDetailsService : public QObject
     /// Source of the station code -> name map (its one-shot /metadata/stations
     /// fetch), so the endpoint isn't fetched twice at startup.
     Q_PROPERTY(DigitrafficClient *fleet READ fleet WRITE setFleet NOTIFY fleetChanged)
+    /// True when a delay model is loaded (aGrUM build + embedded network), i.e.
+    /// upcoming stops can carry a `delayForecast`.
+    Q_PROPERTY(bool forecastAvailable READ forecastAvailable CONSTANT)
 
 public:
     /// `net` is the manager every request is issued through. Defaulted to
@@ -75,6 +79,15 @@ public:
     int trainNumber() const { return m_trainNumber; }
     QString departureDate() const { return m_departureDate; }
     bool cancelled() const { return m_cancelled; }
+    bool forecastAvailable() const { return m_predictor.isAvailable(); }
+
+    /// Fills `delayForecast` on every upcoming booked, non-cancelled stop from
+    /// what the timetable says so far: the delay at the last point with an
+    /// actual time, the latest reported cause, and each target's own scheduled
+    /// time. Clears it everywhere else. Static and public so it can be tested
+    /// against a fixture network without a network round trip.
+    static void applyForecasts(QVector<TimetableStop> &stops, const DelayPredictor &predictor,
+                               const QString &trainCategory, const QString &trainType);
     QStringList routeStations() const
     {
         // Build the overlay key through the same canonicaliser DigitrafficClient
@@ -126,6 +139,9 @@ private:
     DigitrafficMqttClient *m_stream = nullptr;
     DigitrafficClient *m_fleet = nullptr;
 
+    DelayPredictor m_predictor;               ///< unavailable without aGrUM or a model
+    QString m_trainCategory;                  ///< of the selected run, for the forecast
+    QString m_trainType;
     FleetMetadata m_meta;                     ///< reads `fleet`'s shared name/cause maps
     QVector<TimetableStop> m_stops;           ///< last fetched stops (codes resolved lazily)
 

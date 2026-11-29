@@ -54,7 +54,7 @@ private slots:
         const QList<QByteArray> expected = {
             "stationName", "stationShortCode", "scheduledArrival", "estimatedArrival",
             "scheduledDeparture", "estimatedDeparture", "delayMinutes", "track",
-            "cancelled", "stopping", "passed", "isNext",
+            "cancelled", "stopping", "passed", "isNext", "causeText", "delayForecast",
         };
         const QHash<int, QByteArray> roles = model.roleNames();
         const QList<QByteArray> have = roles.values();
@@ -70,6 +70,8 @@ private slots:
         QVERIFY(!have.contains("sawCommercial"));
         QVERIFY(!have.contains("sawTrainStopping"));
         QVERIFY(!have.contains("sawActual"));
+        QVERIFY(!have.contains("scheduledArrivalUtc"));
+        QVERIFY(!have.contains("scheduledDepartureUtc"));
     }
 
     void setStopsPopulatesRowsAndData()
