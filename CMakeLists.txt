@@ -75,6 +75,11 @@ if(TRAINSONMAP_WITH_AGRUM)
     add_library(trainsonmap_bayes STATIC src/DelayPredictor.h src/DelayPredictor.cpp src/DelayBuckets.h)
     set_target_properties(trainsonmap_bayes PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
     target_link_libraries(trainsonmap_bayes PRIVATE agrumBN agrumBASE)
+    # aGrUM builds itself with GUM_NO_INLINE on MinGW but does not export the
+    # define; without it our inline copies clash with the library's (lld on COFF).
+    if(MINGW)
+        target_compile_definitions(trainsonmap_bayes PRIVATE GUM_NO_INLINE)
+    endif()
 else()
     add_library(trainsonmap_bayes STATIC src/DelayPredictor.h src/DelayPredictorStub.cpp)
 endif()
