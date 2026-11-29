@@ -640,18 +640,20 @@ Rectangle {
                             wrapMode: Text.Wrap
                             visible: text.length > 0
                         }
-                        // Delay forecast: a stacked on-time / 3–10 / 10+ bar plus
-                        // the same split as text, so colour is never the only carrier.
-                        RowLayout {
+                        // Delay forecast: a stacked on-time / 3–10 / 10+ bar with the
+                        // same split as text below it, so colour is never the only
+                        // carrier. The text gets its own line and wraps (like the
+                        // cause line above) instead of eliding beside the bar.
+                        ColumnLayout {
                             visible: stopRow.hasForecast
                             Layout.fillWidth: true
-                            spacing: 6
+                            Layout.topMargin: 2
+                            spacing: 2
                             Row {
                                 id: forecastBar
                                 readonly property real barWidth: 72
                                 Layout.preferredWidth: barWidth
                                 Layout.preferredHeight: 6
-                                Layout.alignment: Qt.AlignVCenter
                                 Rectangle {
                                     width: forecastBar.barWidth * stopRow.pOnTime
                                     height: 6
@@ -669,12 +671,13 @@ Rectangle {
                                 }
                             }
                             Label {
-                                // Takes only the width left over, so it never widens the
-                                // station column and pushes the delay badge off the row;
-                                // the tooltip / accessible description carry the full split.
+                                // preferredWidth 1 + fillWidth: takes the column's width
+                                // without asking for more, so a long string wraps rather
+                                // than widening the station column and pushing the delay
+                                // badge off the row.
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                                 text: qsTr("%1% on time · %2% 10+ min")
                                       .arg(Math.round(stopRow.pOnTime * 100))
                                       .arg(Math.round(stopRow.pMajor * 100))

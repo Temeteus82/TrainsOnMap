@@ -27,6 +27,8 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
       a tooltip and accessible description, and a "not official" note. New
       `Theme.forecast*` tokens, checked at 3:1 by `scripts/check_contrast.py`.
 - [x] `TRAINSONMAP_DELAY_MODEL` env var loads another `.bifxml` without a rebuild.
+- [x] The forecast text sits on its own line under the bar and wraps. Beside the
+      bar it was elided at the panel's default width ("43% on ti…").
 - [x] `scripts/train_delay_model.py` (pyAgrum 3.4): fetches and caches Digitraffic
       days, folds the rows into timing points the same way `buildStops()` does,
       samples (now, later booked stop) pairs, and learns the structure by greedy
@@ -53,8 +55,6 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 - [x] 14/14 tests with aGrUM on, 13/13 with it off (macOS, Homebrew Clang).
 
 ### 📋 Follow-ups
-- [ ] At the panel's default width the text after the bar is elided; the full
-      split is in the tooltip and the accessible description.
 - [ ] Weather (FMI temperature/snow) as model inputs.
 - [ ] Try the aGrUM build on Windows llvm-mingw, and decide whether CI builds it.
 
