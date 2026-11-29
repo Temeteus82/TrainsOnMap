@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QDateTime>
+#include <QList>
 #include <QRangeModel>
 #include <QString>
 #include <QVector>
@@ -28,6 +30,7 @@ struct TimetableStop {
     Q_PROPERTY(bool    passed             MEMBER passed)
     Q_PROPERTY(bool    isNext             MEMBER isNext)
     Q_PROPERTY(QString causeText          MEMBER causeText)
+    Q_PROPERTY(QList<double> delayForecast MEMBER delayForecast)
 public:
     QString stationShortCode;
     QString stationName;          ///< resolved from station metadata; falls back to code
@@ -42,11 +45,17 @@ public:
     bool passed = false;          ///< the train has already departed/arrived here (journey progress)
     bool isNext = false;          ///< first booked stop the train hasn't reached yet
     QString causeText;             ///< delay cause category name (e.g. "Onnettomuus"), "" if none
+    /// Forecast delay distribution at this stop, in DelayBuckets.h's DelayLabels
+    /// order (early · 0–3 · 3–10 · 10–20 · 20+ min). Empty = no forecast: passed
+    /// and non-booked stops, cancelled ones, and builds/models without one.
+    QList<double> delayForecast;
 
     // Build-time accumulators (not exposed as roles); the raw cause category codes
     // (e.g. "A" / "A1"), resolved to causeText once the code->name maps are available.
     QString causeCode;
     QString causeDetailedCode;
+    QDateTime scheduledArrivalUtc;   ///< raw scheduled instants, for the delay forecast
+    QDateTime scheduledDepartureUtc;
     bool sawCommercial = false;
     bool sawTrainStopping = false;
     bool sawActual = false;       ///< a row recorded an actualTime → the train has been here

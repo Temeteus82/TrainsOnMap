@@ -134,6 +134,18 @@ Rectangle {
             visible: text.length > 0
         }
 
+        // The per-stop forecast bars are a model, not an operator promise; say so
+        // once, only when there are forecasts to qualify.
+        Label {
+            Layout.fillWidth: true
+            visible: root.details.forecastAvailable && root.details.hasSelection
+            text: qsTr("Forecasts are estimated from past delays, not official.")
+            color: Theme.textMuted
+            font.pointSize: TypeScale.caption
+            font.italic: true
+            wrapMode: Text.Wrap
+        }
+
         // Tier-2 map-match diagnostics: which track the live fix snapped to, how
         // far the raw fix was, whether it matched the scheduled route, and the
         // reported GPS accuracy (#1 — surfaces the quality the marker flags).
@@ -543,6 +555,20 @@ Rectangle {
                 required property bool passed
                 required property bool isNext
                 required property string causeText
+                // early · 0–3 · 3–10 · 10–20 · 20+ min; empty = no forecast.
+                required property list<real> delayForecast
+
+                // The five buckets folded into the three the row shows.
+                readonly property bool hasForecast: delayForecast.length === 5
+                readonly property real pOnTime: hasForecast ? delayForecast[0] + delayForecast[1] : 0
+                readonly property real pMinor: hasForecast ? delayForecast[2] : 0
+                readonly property real pMajor: hasForecast ? delayForecast[3] + delayForecast[4] : 0
+                readonly property string forecastText: hasForecast
+                    ? qsTr("Forecast: %1% within 3 min, %2% 3–10 min, %3% over 10 min")
+                          .arg(Math.round(pOnTime * 100)).arg(Math.round(pMinor * 100))
+                          .arg(Math.round(pMajor * 100))
+                    : ""
+                Accessible.description: forecastText
 
                 // One compact time for a passing point (departure preferred).
                 readonly property string passTime: scheduledDeparture.length > 0 ? scheduledDeparture
@@ -613,6 +639,54 @@ Rectangle {
                             // Same as the station board: wrap freely, never truncate.
                             wrapMode: Text.Wrap
                             visible: text.length > 0
+                        }
+                        // Delay forecast: a stacked on-time / 3–10 / 10+ bar with the
+                        // same split as text below it, so colour is never the only
+                        // carrier. The text gets its own line and wraps (like the
+                        // cause line above) instead of eliding beside the bar.
+                        ColumnLayout {
+                            visible: stopRow.hasForecast
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            spacing: 2
+                            Row {
+                                id: forecastBar
+                                readonly property real barWidth: 72
+                                Layout.preferredWidth: barWidth
+                                Layout.preferredHeight: 6
+                                Rectangle {
+                                    width: forecastBar.barWidth * stopRow.pOnTime
+                                    height: 6
+                                    color: Theme.forecastOnTime
+                                }
+                                Rectangle {
+                                    width: forecastBar.barWidth * stopRow.pMinor
+                                    height: 6
+                                    color: Theme.forecastMinor
+                                }
+                                Rectangle {
+                                    width: forecastBar.barWidth * stopRow.pMajor
+                                    height: 6
+                                    color: Theme.forecastMajor
+                                }
+                            }
+                            Label {
+                                // preferredWidth 1 + fillWidth: takes the column's width
+                                // without asking for more, so a long string wraps rather
+                                // than widening the station column and pushing the delay
+                                // badge off the row.
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                wrapMode: Text.Wrap
+                                text: qsTr("%1% on time · %2% 10+ min")
+                                      .arg(Math.round(stopRow.pOnTime * 100))
+                                      .arg(Math.round(stopRow.pMajor * 100))
+                                color: Theme.textMuted
+                                font.pointSize: TypeScale.caption
+                            }
+                            ToolTip.visible: forecastHover.hovered
+                            ToolTip.text: stopRow.forecastText
+                            HoverHandler { id: forecastHover }
                         }
                     }
 

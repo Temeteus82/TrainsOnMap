@@ -33,6 +33,8 @@ ROUTE_OPACITY = 0.7
 # Text on the card: WCAG 1.4.3, >= 4.5:1.
 CARD_TEXT_TOKENS = ["textMuted", "textStrong", "delayLate", "delayEarly",
                     "ringLateText", "liveOnText"]
+# Graphics on the card: WCAG 1.4.11, >= 3:1 (the delay-forecast bar).
+CARD_GRAPHIC_TOKENS = ["forecastOnTime", "forecastMinor", "forecastMajor"]
 
 
 def rgba(c):
@@ -105,6 +107,8 @@ def main():
 
         for name in CARD_TEXT_TOKENS:
             check(f"{theme} {name} as text on card", ratio(tokens[name][theme][:3], card), 4.5)
+        for name in CARD_GRAPHIC_TOKENS:
+            check(f"{theme} {name} as graphic on card", ratio(tokens[name][theme][:3], card), 3.0)
 
         # Every basemap label, against the ground it is drawn on (U3-W5).
         for l in style["layers"]:

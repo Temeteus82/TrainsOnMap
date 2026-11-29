@@ -51,6 +51,36 @@ if(QT_KNOWN_POLICY_QTP0004)
     qt_policy(SET QTP0004 NEW)
 endif()
 
+# ---- Delay forecast (aGrUM) --------------------------------------------------
+# Per-stop delay forecasts come from a Bayesian network evaluated with aGrUM
+# (https://agrum.gitlab.io, LGPLv3 OR MIT; used here under MIT). Off by default:
+# aGrUM is not packaged anywhere, so it is source-built into a prefix first (see
+# README "Delay forecast"). With the option OFF, trainsonmap_bayes is a stub
+# whose DelayPredictor is never available and the panel shows no forecast.
+#
+# trainsonmap_bayes is its own library so that only it is C++20 (aGrUM's
+# requirement) and only it sees aGrUM's headers; DelayPredictor.h is plain C++17.
+option(TRAINSONMAP_WITH_AGRUM "Per-stop delay forecasts via aGrUM (needs AGRUM_PREFIX)" OFF)
+if(TRAINSONMAP_WITH_AGRUM)
+    set(AGRUM_PREFIX "$ENV{HOME}/opt/agrum" CACHE PATH "aGrUM install prefix")
+    # Not find_package(aGrUM): its aGrUMConfig.cmake includes the target file of
+    # every aGrUM module unconditionally, so a BN-only install (all this needs)
+    # fails to load. Import just the two module targets instead.
+    find_path(AGRUM_CMAKE_DIR agrumBN-targets.cmake
+              PATHS "${AGRUM_PREFIX}" PATH_SUFFIXES lib/cmake/aGrUM REQUIRED NO_DEFAULT_PATH)
+    find_package(Threads REQUIRED)
+    include("${AGRUM_CMAKE_DIR}/agrumBASE-targets.cmake")
+    include("${AGRUM_CMAKE_DIR}/agrumBN-targets.cmake")
+
+    add_library(trainsonmap_bayes STATIC src/DelayPredictor.h src/DelayPredictor.cpp src/DelayBuckets.h)
+    set_target_properties(trainsonmap_bayes PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_link_libraries(trainsonmap_bayes PRIVATE agrumBN agrumBASE)
+else()
+    add_library(trainsonmap_bayes STATIC src/DelayPredictor.h src/DelayPredictorStub.cpp)
+endif()
+target_include_directories(trainsonmap_bayes PUBLIC src)
+target_link_libraries(trainsonmap_bayes PUBLIC Qt6::Core)
+
 # ---- Application -------------------------------------------------------------
 # Everything from here to the matching endif() above the Tests section; left
 # unindented so the option did not touch every line of it.
@@ -167,7 +197,22 @@ target_link_libraries(TrainsOnMap PRIVATE
     Qt6::Concurrent
     QMapLibre::Core
     QMapLibre::Location
+    trainsonmap_bayes
 )
+
+# The learned delay network (scripts/train_delay_model.py), read by
+# TrainDetailsService as ":/models/delay.bifxml". Only aGrUM builds can use it.
+if(TRAINSONMAP_WITH_AGRUM)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/models/delay.bifxml")
+        qt_add_resources(TrainsOnMap "delaymodel"
+            PREFIX "/models"
+            BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources/models"
+            FILES resources/models/delay.bifxml)
+    else()
+        message(WARNING "TRAINSONMAP_WITH_AGRUM is ON but resources/models/delay.bifxml is missing "
+                        "(run scripts/train_delay_model.py); the app will show no forecasts.")
+    endif()
+endif()
 
 # Place the executable under build/bin/. This also avoids a name clash on
 # case-sensitive/extension-less platforms (Linux, macOS): qt_add_qml_module
@@ -389,6 +434,7 @@ qt_add_library(trainsonmap_testcore STATIC
 target_include_directories(trainsonmap_testcore PUBLIC src)
 target_compile_definitions(trainsonmap_testcore PUBLIC TRAINSONMAP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(trainsonmap_testcore PUBLIC
+    trainsonmap_bayes
     Qt6::Core Qt6::Qml Qt6::Network Qt6::WebSockets Qt6::Positioning Qt6::Concurrent)
 
 qt_add_executable(tst_railgraph
@@ -488,6 +534,24 @@ qt_add_executable(tst_digitrafficclient
     tests/FakeNetwork.h)
 target_link_libraries(tst_digitrafficclient PRIVATE trainsonmap_testcore Qt6::Test)
 add_test(NAME digitrafficclient COMMAND tst_digitrafficclient)
+
+# The delay-forecast discretisation shared with scripts/train_delay_model.py.
+# Header-only QtCore, so it runs with or without aGrUM (CI included).
+qt_add_executable(tst_delaybuckets
+    tests/tst_delaybuckets.cpp)
+target_link_libraries(tst_delaybuckets PRIVATE trainsonmap_testcore Qt6::Test)
+add_test(NAME delaybuckets COMMAND tst_delaybuckets)
+
+# DelayPredictor proper, against a hand-written network with known posteriors.
+if(TRAINSONMAP_WITH_AGRUM)
+    qt_add_executable(tst_delaypredictor
+        tests/tst_delaypredictor.cpp)
+    target_link_libraries(tst_delaypredictor PRIVATE trainsonmap_testcore Qt6::Test)
+    target_compile_definitions(tst_delaypredictor PRIVATE
+        DELAY_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/delay_fixture.bifxml"
+        SHIPPED_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/resources/models/delay.bifxml")
+    add_test(NAME delaypredictor COMMAND tst_delaypredictor)
+endif()
 
 # Only the app gets windeployqt'd, so on Windows the test exes have no Qt DLLs
 # beside them and ctest fails them all with 0xc0000135 unless the kit happens to

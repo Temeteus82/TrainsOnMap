@@ -126,6 +126,13 @@ QtObject {
     readonly property color amenityFamily:     isDark ? "#3fae6b" : "#2F8850"  // 5.9 / 4.4
     readonly property color amenityPet:        isDark ? "#caa23a" : "#9E7C1E"  // 6.9 / 3.9
 
+    // Timetable delay-forecast bar segments (on time · 3–10 min · 10+ min), on
+    // the card. The row also states the split as text, so these reinforce it;
+    // each still clears 3:1 as a graphic (scripts/check_contrast.py).
+    readonly property color forecastOnTime: isDark ? "#3fae6b" : "#2F8850"  // 5.9 / 4.4 on card
+    readonly property color forecastMinor:  isDark ? "#F2A900" : "#A87200"  // 8.2 / 4.1 on card
+    readonly property color forecastMajor:  isDark ? "#F36868" : "#E03131"  // 5.5 / 4.5 on card
+
     // ---- Train marker palette (U2-C4) -------------------------------------
     // The light branch is the juliadata.fi legend verbatim — matching that map
     // is a deliberate project value, so it is not touched.

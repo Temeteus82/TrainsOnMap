@@ -42,6 +42,14 @@ and a QML map front-end, plus clearly marked extension points.
   fetch at launch. A sidebar **legend + toggle** can hide sidings/yards
   (running lines always show); a **train-type filter** (Commuter / Long-distance /
   Cargo) can hide whole marker categories.
+- **Per-stop delay forecast** (optional build, see [Delay forecast](#delay-forecast-optional-agrum)) —
+  each upcoming booked stop in the timetable panel gets a small on-time /
+  3–10 min / 10+ min bar with the same split as text, e.g. "70% on time · 8%
+  10+ min". It comes from a Bayesian network learned offline from Digitraffic
+  history (`scripts/train_delay_model.py`, pyAgrum) and evaluated in the app
+  with the [aGrUM](https://agrum.gitlab.io) C++ library. Inputs: the delay at
+  the last point the train has passed, minutes ahead, train category/type,
+  time of day, weekday/weekend, season, and the reported delay cause.
 - Clean split between a **C++ networking/model backend** and a **QML map UI**.
 
 ## Architecture
@@ -188,6 +196,41 @@ cmake -S . -B build/tests -G Ninja -DTRAINSONMAP_BUILD_APP=OFF
 cmake --build build/tests
 ctest --test-dir build/tests --output-on-failure
 ```
+
+### Delay forecast (optional, aGrUM)
+
+Off by default (`TRAINSONMAP_WITH_AGRUM=OFF`): the app then builds exactly as
+before and shows no forecasts. aGrUM (LGPLv3 or MIT; used here under MIT) needs
+C++20 and is not in any package manager, so build its BN module once into a
+prefix. Only the `trainsonmap_bayes` library is compiled as C++20 and sees aGrUM's
+headers; the rest of the project stays C++17.
+
+```bash
+git clone --depth 1 --branch 3.4.0 https://gitlab.com/agrumery/aGrUM.git ~/opt/src/aGrUM
+cmake -S ~/opt/src/aGrUM -B ~/opt/src/aGrUM/build-static -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_SHARED_LIBS=OFF -DBUILD_BASE=ON -DBUILD_BN=ON -DUSE_OPENMP=OFF -DGUM_THREADS=stl \
+      -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=$HOME/opt/agrum
+cmake --build ~/opt/src/aGrUM/build-static && cmake --install ~/opt/src/aGrUM/build-static
+```
+
+Then add `-DTRAINSONMAP_WITH_AGRUM=ON` (and `-DAGRUM_PREFIX=…` if it isn't
+`~/opt/agrum`) when configuring. Use the same compiler as the app.
+
+The network itself is the committed `resources/models/delay.bifxml`, with its
+training window and held-out metrics in `delay.meta.json`. To retrain it (pyAgrum
+in a venv outside the repo; the downloaded days are cached in `build/delay-cache/`):
+
+```bash
+python3 -m venv ~/opt/venv-pyagrum && ~/opt/venv-pyagrum/bin/pip install pyagrum pandas
+~/opt/venv-pyagrum/bin/python -I scripts/train_delay_model.py --days 365
+```
+
+The script writes the model only if it beats two baselines on held-out days:
+"delay persists", meaning P(target | current delay) alone, and the plain
+marginal. Set
+`TRAINSONMAP_DELAY_MODEL=/path/to/other.bifxml` to try a different network
+without rebuilding. Verified on macOS (Homebrew Clang). Windows llvm-mingw is
+not a toolchain aGrUM documents and has not been tried.
 
 ### Linux (Clang)
 

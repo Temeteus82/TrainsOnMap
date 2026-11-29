@@ -1,0 +1,150 @@
+{
+  "trained_on": "2026-11-29",
+  "window": {
+    "first": "2025-11-29",
+    "last": "2026-11-28",
+    "test_from": "2026-09-30"
+  },
+  "samples": {
+    "train": 2219373,
+    "test": 464305
+  },
+  "pyagrum": "3.4.0",
+  "structure": {
+    "score": "BIC",
+    "search": "greedy hill climbing",
+    "prior": "smoothing 1.0",
+    "arcs": [
+      [
+        "ahead_min",
+        "hour"
+      ],
+      [
+        "ahead_min",
+        "target_delay"
+      ],
+      [
+        "category",
+        "season"
+      ],
+      [
+        "cause",
+        "cur_delay"
+      ],
+      [
+        "cause",
+        "season"
+      ],
+      [
+        "cause",
+        "train_type"
+      ],
+      [
+        "cur_delay",
+        "ahead_min"
+      ],
+      [
+        "cur_delay",
+        "daytype"
+      ],
+      [
+        "cur_delay",
+        "hour"
+      ],
+      [
+        "cur_delay",
+        "target_delay"
+      ],
+      [
+        "hour",
+        "daytype"
+      ],
+      [
+        "hour",
+        "season"
+      ],
+      [
+        "train_type",
+        "ahead_min"
+      ],
+      [
+        "train_type",
+        "category"
+      ],
+      [
+        "train_type",
+        "cur_delay"
+      ],
+      [
+        "train_type",
+        "daytype"
+      ],
+      [
+        "train_type",
+        "hour"
+      ],
+      [
+        "train_type",
+        "target_delay"
+      ]
+    ]
+  },
+  "cause_labels": [
+    "none",
+    "A",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "P",
+    "R",
+    "S",
+    "T",
+    "V",
+    "other"
+  ],
+  "metrics": {
+    "network": {
+      "log_loss": 0.611563730419702,
+      "brier": 0.32193627062008495,
+      "mean_predicted": {
+        "early": 0.11505190388635539,
+        "d0_3": 0.7531874144521492,
+        "d3_10": 0.10820006003870303,
+        "d10_20": 0.015299887671841934,
+        "d20p": 0.008260733950913118
+      }
+    },
+    "persistence": {
+      "log_loss": 0.6725710719015513,
+      "brier": 0.34858591641351705,
+      "mean_predicted": {
+        "early": 0.115980159087853,
+        "d0_3": 0.7502298282619032,
+        "d3_10": 0.11001072863769354,
+        "d10_20": 0.015594889891983356,
+        "d20p": 0.008184394120628867
+      }
+    },
+    "marginal": {
+      "log_loss": 0.8310114859802465,
+      "brier": 0.421279884357531,
+      "mean_predicted": {
+        "early": 0.117013415470433,
+        "d0_3": 0.7507067295429891,
+        "d3_10": 0.10932973112288388,
+        "d10_20": 0.014641039065901527,
+        "d20p": 0.00830908479763138
+      }
+    },
+    "observed": {
+      "early": 0.12272536371566105,
+      "d0_3": 0.7426777656928096,
+      "d3_10": 0.10871302268982673,
+      "d10_20": 0.017415276596202928,
+      "d20p": 0.008468571305499618
+    }
+  },
+  "beats_baselines": true
+}
