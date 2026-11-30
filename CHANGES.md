@@ -8,6 +8,27 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Delay model retraining
+
+### ✨ Features
+- [x] `train_delay_model.py --out DIR` writes the model and its metadata to
+      `DIR`, so trial runs leave the committed model alone.
+- [x] `train_delay_model.py --update` slides the committed window up to
+      yesterday, fetches only the new days, and writes the model only if it
+      beats the committed one on the new held-out days by more than
+      `MIN_GAIN` (1e-4 log-loss); exit 3 otherwise. `delay.meta.json` records
+      the previous window and its score under `previous`.
+
+### ✅ Verification
+- [x] 2-year vs 1-year window, both scored on 30.09–28.11.2026 (unseen by
+      both): log-loss 0.6107 vs 0.6106, so a longer window buys nothing; the
+      committed 1-year model stays.
+- [x] `--update` on an up-to-date model exits 0; on a model whose metadata ends
+      a month early it retrains, ties the committed network (0.6116 both) and
+      exits 3 without writing; with `--force` it writes and fills `previous`.
+
+---
+
 ## Delay forecast per upcoming stop (aGrUM)
 
 ### ✨ Features

@@ -227,7 +227,15 @@ python3 -m venv ~/opt/venv-pyagrum && ~/opt/venv-pyagrum/bin/pip install pyagrum
 
 The script writes the model only if it beats two baselines on held-out days:
 "delay persists", meaning P(target | current delay) alone, and the plain
-marginal. Set
+marginal. For a trial run, `--out DIR` writes both files to `DIR` and leaves the
+committed model alone.
+
+To bring the model up to date later, run `--update`. It reads the committed
+window from `delay.meta.json`, slides it (same length) to end yesterday, fetches
+only the new days, and replaces the model only if the new one beats it on the new
+held-out days, which the old model never trained on. Exit codes: 0 written or
+already up to date, 2 does not beat the baselines, 3 does not beat the committed
+model. Commit the two files yourself after reading the diff of `delay.meta.json`. Set
 `TRAINSONMAP_DELAY_MODEL=/path/to/other.bifxml` to try a different network
 without rebuilding. Verified on macOS (Homebrew Clang). Windows llvm-mingw is
 not a toolchain aGrUM documents and has not been tried.
