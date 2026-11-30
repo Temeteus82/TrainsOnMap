@@ -243,8 +243,10 @@ held-out days, which the old model never trained on. Exit codes: 0 written or
 already up to date, 2 does not beat the baselines, 3 does not beat the committed
 model. Commit the two files yourself after reading the diff of `delay.meta.json`. Set
 `TRAINSONMAP_DELAY_MODEL=/path/to/other.bifxml` to try a different network
-without rebuilding. Verified on macOS (Homebrew Clang). Windows llvm-mingw is
-not a toolchain aGrUM documents and has not been tried.
+without rebuilding. Verified on macOS (Homebrew Clang) and on Windows with
+llvm-mingw (Clang 22, 2026-11-29; build aGrUM with the same toolchain on `PATH`
+and `CC=clang`, `CXX=clang++`). On MinGW aGrUM compiles itself with
+`GUM_NO_INLINE` without exporting it; the project's CMake adds it for you.
 
 ### Linux (Clang)
 
