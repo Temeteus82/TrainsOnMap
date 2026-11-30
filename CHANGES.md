@@ -8,6 +8,17 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Windows rendering backend
+
+### ♻️ Changes
+- [x] OpenGL is now the default MapLibre backend on Windows (README,
+      `docs/vector-basemap-exploration.md`). With AMD's Windows Vulkan driver
+      (RX 6900 XT, 32.0.21045.29003) the Vulkan build froze for up to a second
+      in `QRhi::beginFrame`, which made panning and opening panels sluggish.
+      The OpenGL build is smooth on the same PC; Linux stays on Vulkan.
+
+---
+
 ## Delay model retraining
 
 ### ✨ Features

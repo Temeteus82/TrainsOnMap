@@ -146,18 +146,24 @@ works in a local metric frame (no full EPSG:3067 round-trip per fix).
   against the same Qt kit. Add `<dir>` to `CMAKE_PREFIX_PATH`, or pass
   `-DQMapLibre_DIR=<dir>/lib/cmake/QMapLibre` with presets that pin the Qt path.
   The app renders with whichever backend MapLibre was built for (OpenGL, Vulkan
-  or Metal). **Vulkan is the default on Windows and Linux**: build MapLibre with
-  upstream's `Windows-Vulkan` / `Linux-Vulkan` preset, and use `macOS` (Metal) on
-  macOS. On Windows, install the
-  [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) and configure MapLibre
-  with
+  or Metal). **OpenGL is the default on Windows, Vulkan on Linux**, Metal on
+  macOS: build MapLibre with upstream's `Windows-OpenGL` / `Linux-Vulkan` /
+  `macOS` preset. On Linux the `Linux-Vulkan` preset works as-is, distro
+  `vulkan-headers` included (`QT_ROOT_DIR=/usr cmake --preset Linux-Vulkan` for
+  a system Qt); `Linux-OpenGL` is the fallback for machines without a Vulkan
+  driver (VMs, RDP sessions).
+
+  Windows uses OpenGL because AMD's Windows Vulkan driver stutters. On an
+  RX 6900 XT (driver 32.0.21045.29003, 2026-11-30) the Vulkan build froze for up
+  to a second at a time while acquiring the next frame, which made panning and
+  opening panels sluggish. The OpenGL build is smooth on the same PC, and
+  Vulkan is smooth on Linux (Mesa RADV). `Windows-Vulkan` still works if your
+  driver behaves. It needs the
+  [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) and MapLibre
+  configured with
   `-DVulkan_INCLUDE_DIR=<mlq>/vendor/maplibre-native/vendor/Vulkan-Headers/include`.
   Without that, it crashes on the first render
-  ([details](docs/upstream-issue-maplibre-vulkan-headers.md)). On Linux the
-  `Linux-Vulkan` preset works as-is, distro `vulkan-headers` included
-  (`QT_ROOT_DIR=/usr cmake --preset Linux-Vulkan` for a system Qt). The
-  `*-OpenGL` presets remain the fallback for machines without a Vulkan driver
-  (VMs, RDP sessions).
+  ([details](docs/upstream-issue-maplibre-vulkan-headers.md)).
 - **CMake ≥ 3.21**, **Ninja**, and a C++17 compiler (MSVC 2022 or the bundled
   llvm-mingw / MinGW on Windows; GCC or Clang on Linux/macOS).
 
@@ -365,12 +371,12 @@ cmake --build --preset windows-llvm        # Release
 > and build clean.
 
 > MapLibre must be built with the same llvm-mingw toolchain: MinGW and MSVC
-> DLLs do not mix. Upstream's `Windows-Vulkan` preset works unmodified with
-> `QT_ROOT_DIR` set to the `llvm-mingw_64` kit, `CC=clang`, `CXX=clang++`, the
-> toolchain `bin` on `PATH`, and the `Vulkan_INCLUDE_DIR` setting from
-> Prerequisites above. Verified 2026-11-16 with Qt 6.12.0 and Clang 22.1.7: it
-> builds without warnings and all three upstream test suites pass. The
-> `Windows-OpenGL` fallback builds the same way, without `Vulkan_INCLUDE_DIR`. If the
+> DLLs do not mix. Upstream's `Windows-OpenGL` preset works unmodified with
+> `QT_ROOT_DIR` set to the `llvm-mingw_64` kit, `CC=clang`, `CXX=clang++`, and the
+> toolchain `bin` on `PATH`. Verified 2026-11-16 with Qt 6.12.0 and Clang 22.1.7: it
+> builds without warnings and all three upstream test suites pass. The optional
+> `Windows-Vulkan` preset builds the same way, plus the `Vulkan_INCLUDE_DIR`
+> setting from Prerequisites above. If the
 > toolchain folder in `PATH` is missing (Qt's installer renames it per LLVM
 > version), CMake silently picks any other `clang++` it finds, such as a
 > standalone LLVM targeting the MSVC ABI. The build then fails at the first

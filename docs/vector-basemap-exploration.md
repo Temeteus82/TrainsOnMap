@@ -519,7 +519,7 @@ We did not dig into which upstream change fixed it.
 | | Renders? | What stands between it and shipping |
 |---|---|---|
 | **Linux** | ✅ verified in-app | Rails as one GeoJSON layer (WGS84 bake); MapLibre built from unreleased source |
-| **Windows** | ✅ verified in-app (MSVC, OpenGL) | Same as Linux, plus deploying the MapLibre DLLs (MSVC or llvm-mingw, Vulkan by default; `main.cpp` matches Qt Quick's API to MapLibre's); #285/#302 not reproduced |
+| **Windows** | ✅ verified in-app (MSVC, OpenGL) | Same as Linux, plus deploying the MapLibre DLLs (MSVC or llvm-mingw, OpenGL by default since AMD's Windows Vulkan driver stutters; `main.cpp` matches Qt Quick's API to MapLibre's); #285/#302 not reproduced |
 | **macOS** | ✅ verified in-app (Metal), 2026-10-30 | See [macOS — verified](#macos--verified-2026-10-30) |
 
 ## Where this leaves us
@@ -544,9 +544,10 @@ We did not dig into which upstream change fixed it.
    `resources/rails.wgs84.geojson` (`bake_rails.py --wgs84-only` re-derives it
    from the blob).
 5. **A Linux + Windows vector basemap is possible today**, leaving macOS on the
-   Esri raster. That splits the basemap code by platform. On Windows it also
-   uses Vulkan, the default MapLibre backend on Windows and Linux (`main.cpp`
-   sets Qt Quick to match), and the release build can stay on llvm-mingw.
+   Esri raster. That splits the basemap code by platform. On Windows it uses
+   OpenGL (Vulkan stutters on AMD's Windows driver; see the README), on Linux
+   Vulkan (`main.cpp` sets Qt Quick to match), and the release build can stay
+   on llvm-mingw.
    #285 and #302 did not reproduce, so they no longer block; keep an eye on
    both upstream.
 
