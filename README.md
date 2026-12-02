@@ -259,7 +259,7 @@ cmake --build --preset linux-clang
 
 ### macOS (Clang)
 
-The **`macos-clang-qt612`** preset is pinned to the Qt 6.12.0 (LTS) kit and needs
+The **`macos-clang-qt612`** preset is pinned to the Qt 6.12.1 (LTS) kit and needs
 no `CMAKE_PREFIX_PATH` export. Edit the pinned path in
 [`CMakePresets.json`](CMakePresets.json) if your kit lives somewhere else.
 
@@ -276,7 +276,7 @@ Silicon arm64-only, and verified rendering at upstream `c3485f3`
 ```bash
 git clone --recurse-submodules --shallow-submodules --depth 1 \
     https://github.com/maplibre/maplibre-native-qt.git && cd maplibre-native-qt
-QT_ROOT_DIR=$HOME/Qt/6.12.0/macos cmake --preset macOS -DCMAKE_BUILD_TYPE=Release \
+QT_ROOT_DIR=$HOME/Qt/6.12.1/macos cmake --preset macOS -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DBUILD_TESTING=OFF \
     -DCMAKE_INSTALL_PREFIX=$HOME/Qt/QMapLibre-6.12.0
 cmake --build ../build/qt6-macOS --parallel && cmake --install ../build/qt6-macOS
@@ -286,7 +286,7 @@ The plain **`macos-clang`** preset works with any Qt kit (official or a Homebrew
 one) via `CMAKE_PREFIX_PATH`:
 
 ```bash
-export CMAKE_PREFIX_PATH="$HOME/Qt/6.12.0/macos"   # or /opt/homebrew for a Homebrew Qt
+export CMAKE_PREFIX_PATH="$HOME/Qt/6.12.1/macos"   # or /opt/homebrew for a Homebrew Qt
 cmake --preset macos-clang
 cmake --build --preset macos-clang
 open ./build/macos-clang/bin/TrainsOnMap.app
