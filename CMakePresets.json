@@ -33,11 +33,11 @@
     {
       "name": "macos-clang-qt612",
       "displayName": "macOS (Clang) -- Qt 6.12 LTS",
-      "description": "Same Apple Clang toolchain as macos-clang, pinned to the Qt 6.12 LTS kit (~/Qt/6.12.0/macos) with its own build dir. This is the default macOS build. The official kit ships without Positioning/Location/WebSockets/SerialPort ticked by default -- macdeployqt needs SerialPort too, to bundle the Positioning module's NMEA plugin -- so add all four via the Qt Maintenance Tool if this preset fails to configure or the built app is missing QtSerialPort.framework. The kit path is pinned here; edit it if you use a newer 6.12.x.",
+      "description": "Same Apple Clang toolchain as macos-clang, pinned to the Qt 6.12 LTS kit (~/Qt/6.12.1/macos) with its own build dir. This is the default macOS build. The official kit ships without Positioning/Location/WebSockets/SerialPort ticked by default -- macdeployqt needs SerialPort too, to bundle the Positioning module's NMEA plugin -- so add all four via the Qt Maintenance Tool if this preset fails to configure or the built app is missing QtSerialPort.framework. The kit path is pinned here; edit it if you use a newer 6.12.x.",
       "inherits": "macos-clang",
       "binaryDir": "${sourceDir}/build/macos-clang-qt612",
       "cacheVariables": {
-        "CMAKE_PREFIX_PATH": "$env{HOME}/Qt/6.12.0/macos"
+        "CMAKE_PREFIX_PATH": "$env{HOME}/Qt/6.12.1/macos"
       }
     },
     {
