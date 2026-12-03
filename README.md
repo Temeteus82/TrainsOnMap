@@ -347,7 +347,7 @@ open ./build/macos-clang/bin/TrainsOnMap.app
 ### Windows (MSVC 2022, PowerShell)
 
 ```powershell
-$env:CMAKE_PREFIX_PATH = "C:/Qt/6.12.0/msvc2022_64"
+$env:CMAKE_PREFIX_PATH = "C:/Qt/6.12.1/msvc2022_64"
 cmake --preset windows-msvc
 cmake --build --preset windows-msvc        # Release
 ./build/windows-msvc/bin/Release/TrainsOnMap.exe
@@ -361,7 +361,7 @@ Uses Qt's bundled **llvm-mingw** toolchain (Clang + `lld`). Put its `bin` on
 
 ```powershell
 $env:PATH = "C:/Qt/Tools/llvm-mingw2217_64/bin;$env:PATH"
-$env:CMAKE_PREFIX_PATH = "C:/Qt/6.12.0/llvm-mingw_64"
+$env:CMAKE_PREFIX_PATH = "C:/Qt/6.12.1/llvm-mingw_64"
 cmake --preset windows-llvm
 cmake --build --preset windows-llvm        # Release
 ./build/windows-llvm/bin/TrainsOnMap.exe
