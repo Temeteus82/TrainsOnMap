@@ -68,11 +68,11 @@
     {
       "name": "windows-llvm-qt612",
       "displayName": "Windows (LLVM/Clang) -- Qt 6.12 LTS",
-      "description": "Same llvm-mingw toolchain as windows-llvm, pinned to the Qt 6.12 LTS kit (D:/Qt/6.12.0/llvm-mingw_64) with its own build dir. This is the default Windows build. Needs the llvm-mingw bin (D:/Qt/Tools/llvm-mingw2217_64/bin) and Ninja (D:/Qt/Tools/Ninja) on PATH. The kit path is pinned here; edit it if you use a newer 6.12.x.",
+      "description": "Same llvm-mingw toolchain as windows-llvm, pinned to the Qt 6.12 LTS kit (D:/Qt/6.12.1/llvm-mingw_64) with its own build dir. This is the default Windows build. Needs the llvm-mingw bin (D:/Qt/Tools/llvm-mingw2217_64/bin) and Ninja (D:/Qt/Tools/Ninja) on PATH. The kit path is pinned here; edit it if you use a newer 6.12.x.",
       "inherits": "windows-llvm",
       "binaryDir": "${sourceDir}/build/windows-llvm-qt612",
       "cacheVariables": {
-        "CMAKE_PREFIX_PATH": "D:/Qt/6.12.0/llvm-mingw_64"
+        "CMAKE_PREFIX_PATH": "D:/Qt/6.12.1/llvm-mingw_64"
       }
     }
   ],
