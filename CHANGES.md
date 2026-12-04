@@ -17,6 +17,23 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
       in `QRhi::beginFrame`, which made panning and opening panels sluggish.
       The OpenGL build is smooth on the same PC; Linux stays on Vulkan.
 
+### ✅ Verification
+- [x] Root cause found (2026-12-04): not AMD's driver but MapLibre.
+      `mbgl::vulkan::BufferResource::update` `memcmp`s every per-frame buffer
+      update against the mapped buffer, and with Smart Access Memory (Resizable
+      BAR) those buffers live in VRAM, so each compare reads uncached over
+      PCIe. A WPR trace put 92% of the render thread in `memcmp`, called from
+      the layer tweakers. A local MapLibre build without the compare took the
+      render thread from ~95% to ~7% of a core, zooming and selecting trains
+      became smooth, and MapLibre's three test suites pass on Vulkan. A plain
+      Qt Quick window on the same Vulkan driver never stalled.
+
+### 📋 Follow-ups
+- [ ] Report the `memcmp` read-back to maplibre-native. `main` still has it
+      (`src/mln/vulkan/buffer_resource.cpp`, reworked in #5190), so the fix
+      has to be redone against current code.
+- [ ] Switch Windows back to Vulkan once MapLibre ships a fix.
+
 ---
 
 ## Delay model retraining
