@@ -153,12 +153,16 @@ works in a local metric frame (no full EPSG:3067 round-trip per fix).
   a system Qt); `Linux-OpenGL` is the fallback for machines without a Vulkan
   driver (VMs, RDP sessions).
 
-  Windows uses OpenGL because AMD's Windows Vulkan driver stutters. On an
-  RX 6900 XT (driver 32.0.21045.29003, 2026-11-30) the Vulkan build froze for up
-  to a second at a time while acquiring the next frame, which made panning and
-  opening panels sluggish. The OpenGL build is smooth on the same PC, and
-  Vulkan is smooth on Linux (Mesa RADV). `Windows-Vulkan` still works if your
-  driver behaves. It needs the
+  Windows uses OpenGL because MapLibre's Vulkan backend lags on Windows PCs
+  where the CPU can map all of VRAM (AMD Smart Access Memory / Resizable BAR).
+  `BufferResource::update` compares each per-frame buffer update against the
+  buffer's mapped contents with `memcmp`, and those buffers sit in VRAM, so
+  every compare reads uncached over PCIe. On an RX 6900 XT (2026-12-04) that
+  kept Qt's render thread at ~95% of a core and made zooming and selecting
+  trains lag. Removing the compare in a local MapLibre build brought it down to
+  ~7% and made Vulkan smooth. The bug is still on MapLibre's `main` and not yet
+  reported upstream, so OpenGL stays the default until it is fixed. Vulkan is
+  smooth on Linux (Mesa RADV) on the same card. `Windows-Vulkan` needs the
   [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) and MapLibre
   configured with
   `-DVulkan_INCLUDE_DIR=<mlq>/vendor/maplibre-native/vendor/Vulkan-Headers/include`.
