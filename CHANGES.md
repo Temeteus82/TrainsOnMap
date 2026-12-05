@@ -29,9 +29,11 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
       Qt Quick window on the same Vulkan driver never stalled.
 
 ### 📋 Follow-ups
-- [ ] Report the `memcmp` read-back to maplibre-native. `main` still has it
-      (`src/mln/vulkan/buffer_resource.cpp`, reworked in #5190), so the fix
-      has to be redone against current code.
+- [x] Report the `memcmp` read-back to maplibre-native (05.12.2026):
+      [maplibre/maplibre-native#5201](https://github.com/maplibre/maplibre-native/issues/5201).
+      A maintainer confirmed the compare has caused issues before and
+      suggested an option to turn it off, possibly off by default on discrete
+      GPUs. Our local fix stays local; we wait for an upstream fix.
 - [ ] Switch Windows back to Vulkan once MapLibre ships a fix.
 
 ---
