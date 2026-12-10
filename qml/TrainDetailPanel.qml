@@ -52,7 +52,7 @@ Rectangle {
     // ever used. Gated on hasSelection because the Loader keeps this item alive
     // (hidden) after close, so an always-on shortcut would fight its sibling.
     Shortcut {
-        sequence: StandardKey.Cancel
+        sequences: [StandardKey.Cancel]
         enabled: root.details.hasSelection
         onActivated: root.details.clear()
     }
