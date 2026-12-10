@@ -30,7 +30,7 @@ Rectangle {
 
     // U2-W4: Escape closes the board, same as the detail panel.
     Shortcut {
-        sequence: StandardKey.Cancel
+        sequences: [StandardKey.Cancel]
         enabled: root.service.hasSelection
         onActivated: root.service.clear()
     }
