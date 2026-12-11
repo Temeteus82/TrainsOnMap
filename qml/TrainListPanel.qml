@@ -128,6 +128,18 @@ Rectangle {
                 }
             }
 
+            // A pruned or filtered-out current row would otherwise hand the
+            // highlight (and Enter) to its neighbour, a train nobody picked.
+            // An explicit -1 also stops ListView auto-selecting row 0 when rows
+            // come back (QQuickItemView only skips that after setCurrentIndex(-1)).
+            Connections {
+                target: root.model
+                function onRowsRemoved(parent, first, last) {
+                    if (list.currentIndex >= first && list.currentIndex <= last)
+                        list.currentIndex = -1
+                }
+            }
+
             Keys.onPressed: (event) => {
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                         || event.key === Qt.Key_Space) {
@@ -198,6 +210,7 @@ Rectangle {
                     }
 
                     Label {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: row.label
                         elide: Text.ElideRight
@@ -211,6 +224,7 @@ Rectangle {
                     // a smaller delay is plain text. Text-grade tokens, not the
                     // ring ones: those are tuned as 3:1 graphics (U3-C2).
                     Label {
+                        textFormat: Text.PlainText
                         visible: row.model.delayMinutes > 0
                         text: "+" + row.model.delayMinutes
                         font.pointSize: TypeScale.caption
@@ -220,6 +234,7 @@ Rectangle {
                     }
 
                     Label {
+                        textFormat: Text.PlainText
                         text: row.model.speed > 0 ? Math.round(row.model.speed) + " km/h" : "—"
                         font.pointSize: TypeScale.caption
                         color: Theme.textMuted

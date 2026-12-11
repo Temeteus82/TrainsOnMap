@@ -128,6 +128,10 @@ Rectangle {
         }
 
         Label {
+            // fillWidth + wrap: an error status carries the request URL and
+            // would otherwise draw past the card's edge over the map.
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: root.details.status
             color: Theme.textMuted
             font.pointSize: TypeScale.caption
@@ -290,6 +294,7 @@ Rectangle {
                                         size: TypeScale.iconSm
                                     }
                                     Label {
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         width: parent.width
                                         horizontalAlignment: Text.AlignHCenter
@@ -304,6 +309,7 @@ Rectangle {
 
                                 // Vehicle type code (e.g. "Ed", "Sr2").
                                 Label {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     text: car.vehicleType
@@ -334,6 +340,7 @@ Rectangle {
                                             radius: height / 2
                                             color: root.amenityColor(modelData)
                                             Text {
+                                                textFormat: Text.PlainText
                                                 anchors.centerIn: parent
                                                 text: badge.modelData.charAt(0)
                                                 font.pointSize: TypeScale.caption
@@ -595,6 +602,7 @@ Rectangle {
                             Layout.fillWidth: true
                             spacing: 6
                             Label {
+                                textFormat: Text.PlainText
                                 text: stopRow.stationName
                                 font.pointSize: TypeScale.body
                                 font.strikeout: stopRow.cancelled
@@ -611,6 +619,7 @@ Rectangle {
                                 Layout.preferredHeight: nextLabel.implicitHeight + 2
                                 Layout.preferredWidth: nextLabel.implicitWidth + 12
                                 Label {
+                                    textFormat: Text.PlainText
                                     id: nextLabel
                                     anchors.centerIn: parent
                                     text: qsTr("NEXT")
@@ -621,6 +630,7 @@ Rectangle {
                             }
                         }
                         Label {
+                            textFormat: Text.PlainText
                             text: stopRow.stopping
                                   ? (stopRow.track.length > 0 ? qsTr("Track %1").arg(stopRow.track) : "")
                                   : qsTr("passing")
@@ -631,6 +641,7 @@ Rectangle {
                         }
                         // Delay cause (top-level category, e.g. "Onnettomuus"), when known.
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: stopRow.causeText
                             color: Theme.textMuted
@@ -671,6 +682,7 @@ Rectangle {
                                 }
                             }
                             Label {
+                                textFormat: Text.PlainText
                                 // preferredWidth 1 + fillWidth: takes the column's width
                                 // without asking for more, so a long string wraps rather
                                 // than widening the station column and pushing the delay
@@ -696,6 +708,7 @@ Rectangle {
                         Layout.alignment: Qt.AlignRight
                         visible: stopRow.stopping
                         Label {
+                            textFormat: Text.PlainText
                             Layout.alignment: Qt.AlignRight
                             font.pointSize: TypeScale.body
                             color: Theme.textStrong
@@ -705,6 +718,7 @@ Rectangle {
                                   : qsTr("arr %1").arg(stopRow.scheduledArrival)
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.alignment: Qt.AlignRight
                             font.pointSize: TypeScale.body
                             color: Theme.textStrong
@@ -717,6 +731,7 @@ Rectangle {
 
                     // Single pass-through time
                     Label {
+                        textFormat: Text.PlainText
                         Layout.alignment: Qt.AlignRight
                         visible: !stopRow.stopping && stopRow.passTime.length > 0
                         font.pointSize: TypeScale.body
@@ -728,6 +743,7 @@ Rectangle {
 
                     // Delay badge (booked stops only)
                     Label {
+                        textFormat: Text.PlainText
                         Layout.alignment: Qt.AlignRight
                         Layout.preferredWidth: 42
                         horizontalAlignment: Text.AlignRight
