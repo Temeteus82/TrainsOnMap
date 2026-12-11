@@ -98,6 +98,7 @@ Rectangle {
 
         Label {
             Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: root.service.status
             color: Theme.textMuted
             font.pointSize: TypeScale.caption
@@ -161,6 +162,7 @@ Rectangle {
                         // "9:12 AM", which a hard 50 px clipped (U2-W6).
                         Layout.minimumWidth: 50
                         Label {
+                            textFormat: Text.PlainText
                             text: boardRow.timeText
                             font.pointSize: TypeScale.body
                             font.bold: true
@@ -168,6 +170,7 @@ Rectangle {
                             color: Theme.textStrong
                         }
                         Label {
+                            textFormat: Text.PlainText
                             text: boardRow.estimateText
                             visible: text.length > 0
                             font.pointSize: TypeScale.caption
@@ -180,6 +183,7 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: boardRow.trainLabel + (boardRow.arriving ? qsTr("  · arrives") : "")
                             font.pointSize: TypeScale.body
@@ -188,6 +192,7 @@ Rectangle {
                             elide: Text.ElideRight
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: boardRow.destination
                             font.pointSize: TypeScale.caption
@@ -196,6 +201,7 @@ Rectangle {
                         }
                         // Delay cause (top-level category, e.g. "Onnettomuus"), when known.
                         Label {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: boardRow.causeText
                             color: Theme.textMuted
@@ -214,6 +220,7 @@ Rectangle {
                         spacing: 0
                         Layout.alignment: Qt.AlignRight
                         Label {
+                            textFormat: Text.PlainText
                             Layout.alignment: Qt.AlignRight
                             text: boardRow.track.length > 0 ? qsTr("Trk %1").arg(boardRow.track) : ""
                             visible: text.length > 0
@@ -221,6 +228,7 @@ Rectangle {
                             color: Theme.textMuted
                         }
                         Label {
+                            textFormat: Text.PlainText
                             Layout.alignment: Qt.AlignRight
                             text: boardRow.cancelled
                                   ? qsTr("Cancelled")

@@ -132,6 +132,8 @@ MapQuickItem {
     // The isValid guard makes a marker entering the fleet appear at its position
     // rather than glide in from the invalid (0,0) default.
     readonly property var fix: model.coordinate
+    // cos(latitude) for the declutter test in Main.qml: per fix, not per zoom frame.
+    readonly property real cosLat: Math.cos(fix.latitude * Math.PI / 180)
     property bool glideEnabled: false
     onFixChanged: {
         glideEnabled = !Theme.reducedMotion
@@ -245,6 +247,7 @@ MapQuickItem {
                     // the case Qt's docs warn NativeRendering handles poorly.
                     // renderTypeQuality raises the distance-field texture's
                     // resolution instead, staying crisp without that limitation.
+                    textFormat: Text.PlainText
                     renderType: Text.QtRendering
                     renderTypeQuality: Text.VeryHighRenderTypeQuality
                 }
@@ -256,6 +259,7 @@ MapQuickItem {
                     font.pointSize: TypeScale.caption
                     color: marker.labelInk
                     opacity: 0.9
+                    textFormat: Text.PlainText
                     renderType: Text.QtRendering
                     renderTypeQuality: Text.VeryHighRenderTypeQuality
                 }
@@ -268,6 +272,7 @@ MapQuickItem {
                     font.pointSize: TypeScale.caption
                     font.bold: true
                     color: marker.labelInk
+                    textFormat: Text.PlainText
                     renderType: Text.QtRendering
                     renderTypeQuality: Text.VeryHighRenderTypeQuality
                 }
@@ -285,7 +290,10 @@ MapQuickItem {
             visible: marker.model.speed > 0
             opacity: marker.arrowOpacity
 
-            readonly property real rad: marker.model.bearing * Math.PI / 180
+            // Orbit from the animated `rotation`, not the raw bearing: a turn
+            // still glides (via the rotation Behavior) while a capsule resize
+            // (labels toggling, speed text width) snaps the arrow with it.
+            readonly property real rad: rotation * Math.PI / 180
             readonly property real cx: capsule.width / 2
             readonly property real cy: capsule.height / 2
             // North (0°) → top, clockwise. Item space is y-down, so north is −y.
@@ -299,10 +307,6 @@ MapQuickItem {
             // glides the arrow around the capsule rather than snapping it.
             // (The 1000 ms CoordinateAnimation above is a different case — it
             // paces real-world movement to the data cadence, not a UI transition.)
-            Behavior on x { enabled: !Theme.reducedMotion
-                NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
-            Behavior on y { enabled: !Theme.reducedMotion
-                NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
             Behavior on rotation { enabled: !Theme.reducedMotion
                 RotationAnimation { duration: 300; direction: RotationAnimation.Shortest
                     easing.type: Easing.InOutQuad } }
@@ -320,11 +324,15 @@ MapQuickItem {
 
         // Whole marker (capsule + arrow) is clickable. As a bare 14 px dot it
         // reaches 24×24, the WCAG 2.2 2.5.8 minimum (U3-O1).
-        MouseArea {
-            anchors.fill: parent
-            anchors.margins: marker.labelsVisible ? 0 : -5
+        // Handlers, not MouseArea: TapHandler doesn't take an exclusive grab
+        // on press, so a pan/pinch starting on a marker still reaches the map.
+        TapHandler {
+            margin: marker.labelsVisible ? 0 : 5
+            onTapped: marker.clicked(marker.model.trainNumber, marker.model.departureDate)
+        }
+        HoverHandler {
+            margin: marker.labelsVisible ? 0 : 5
             cursorShape: Qt.PointingHandCursor
-            onClicked: marker.clicked(marker.model.trainNumber, marker.model.departureDate)
         }
     }
 }

@@ -202,12 +202,15 @@ ApplicationWindow {
         copyrightsVisible: true
         color: Theme.windowBg     // neutral backdrop shown while tiles load
 
-        // Ground resolution (metres/px) at this latitude and the map's current
-        // zoom — standard spherical-Mercator formula for 256 px tiles. Used to
-        // turn a screen-space declutter radius into a real-world one.
-        function metersPerPixel(lat) {
-            return 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoomLevel)
-        }
+        // Zoom-only terms, computed once per zoom change here rather than once
+        // per delegate per frame. Bools only notify delegates on a crossing.
+        readonly property bool labelZoomOk: zoomLevel >= 8.0
+        readonly property bool weatherZoomOk: zoomLevel >= 8.0
+        readonly property bool stationZoomOk: zoomLevel >= 9.0
+        // ~30 px declutter radius in metres at the equator — standard spherical-
+        // Mercator ground resolution for 256 px tiles; a marker scales it by
+        // its own cos(latitude) (TrainMarker.cosLat).
+        readonly property real labelRadiusEqMeters: 30 * 156543.03392 / Math.pow(2, zoomLevel)
 
         // Opening view: southern Finland, the whole network with labelled trains
         // (U2-W9). Set imperatively, not bound: a center/zoomLevel binding would
@@ -286,7 +289,7 @@ ApplicationWindow {
             model: fmiWeather.model
             delegate: MapQuickItem {
                 required property var model
-                visible: map.zoomLevel >= 8.0
+                visible: map.weatherZoomOk
                 coordinate: model.coordinate
                 anchorPoint.x: chip.width / 2
                 anchorPoint.y: chip.height / 2
@@ -302,6 +305,7 @@ ApplicationWindow {
                         id: chipText
                         anchors.centerIn: parent
                         text: model.tempText
+                        textFormat: Text.PlainText
                         font.pointSize: TypeScale.caption
                         color: Theme.textStrong
                     }
@@ -315,7 +319,7 @@ ApplicationWindow {
             model: trainClient.stations
             delegate: MapQuickItem {
                 required property var model
-                visible: map.zoomLevel >= 9.0
+                visible: map.stationZoomOk
                 coordinate: model.coordinate
                 anchorPoint.x: 5
                 anchorPoint.y: 5
@@ -324,16 +328,18 @@ ApplicationWindow {
                     color: Theme.cardBg
                     border.color: Theme.accent
                     border.width: 2
-                    MouseArea {
-                        anchors.fill: parent
-                        // U2-W7: 10 px dot + 7 px per side = 24×24, the
-                        // minimum WCAG 2.2 2.5.8 (AA) asks of a target.
-                        anchors.margins: -7
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
+                    // U2-W7: 10 px dot + 7 px per side = 24×24, the
+                    // minimum WCAG 2.2 2.5.8 (AA) asks of a target.
+                    TapHandler {
+                        margin: 7
+                        onTapped: {
                             stationBoard.show(model.code, model.name)
                             trainDetails.clear()   // right panel shows one thing
                         }
+                    }
+                    HoverHandler {
+                        margin: 7
+                        cursorShape: Qt.PointingHandCursor
                     }
                 }
             }
@@ -355,10 +361,10 @@ ApplicationWindow {
                 // ~30 px on screen (nearestNeighborMeters is precomputed once
                 // per poll in TrainListModel; ponytail: 30 px is a tuned
                 // heuristic, not derived from the badge's actual size).
-                labelsVisible: map.zoomLevel >= 8.0
+                labelsVisible: map.labelZoomOk
                                && (model.nearestNeighborMeters < 0
                                    || model.nearestNeighborMeters
-                                      > 30 * map.metersPerPixel(model.coordinate.latitude))
+                                      > map.labelRadiusEqMeters * cosLat)
                 onClicked: (trainNumber, departureDate) => {
                     trainDetails.show(trainNumber, departureDate)
                     stationBoard.clear()   // right panel shows one thing
