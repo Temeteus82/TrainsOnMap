@@ -8,6 +8,37 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## QML review (2026-12-11)
+
+See [docs/qml-review-2026-12-11.md](docs/qml-review-2026-12-11.md).
+
+### 🐛 Bug fixes
+- [x] Direction arrow no longer slides off the badge when the capsule
+      resizes; its orbit follows the animated rotation (Q1-D1).
+- [x] Train list: removing or filtering out the current row clears the
+      selection instead of handing it to a neighbour (Q1-D5).
+- [x] Long status/error text wraps inside the detail and station panels (Q1-D4).
+
+### ♻️ Changes
+- [x] Zoom-only declutter terms are computed once on the map, not per marker
+      per frame (Q1-D2).
+- [x] `Text.PlainText` on marker, weather-chip and panel delegate text (Q1-D3).
+- [x] Train and station markers use TapHandler/HoverHandler, so gestures that
+      start on a marker still pan/pinch the map (Q1-D6).
+
+### ✅ Verification
+- [x] Builds; 13/13 tests pass; no new qmllint warnings; 25 s live run logs no
+      QML warnings. Not exercised by hand.
+
+### 📋 Follow-ups
+- [ ] Q1-I1: check whether a tall InfoPanel pushes the train list off-screen
+      on short windows; set a window `minimumHeight`.
+- [ ] Q1-I2: profile hidden marker labels at country zoom.
+- [ ] Q1-L1–L6: lint cleanups (ordering, transparent Rectangles, typed
+      properties, qualified delegate `model` access).
+
+---
+
 ## Windows rendering backend
 
 ### ♻️ Changes
