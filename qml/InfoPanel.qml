@@ -44,6 +44,10 @@ Rectangle {
     // Optional weather overlay (off by default): FMI open-data observations.
     property bool showWeather: false
 
+    /// Space to leave free below the card: the window margin plus whatever the
+    /// host stacks underneath it (the train list, Q1-I1).
+    property real bottomReserve: 12
+
     signal refreshRequested()
 
     /// Collapsed to just the header row. The left column carries this card *and*
@@ -68,9 +72,10 @@ Rectangle {
     // invisible items), so the header height is all that's left — no separate
     // collapsed-height branch needed here.
     implicitHeight: shell.implicitHeight + 32
-    // Don't run off the bottom on a short window: cap to the space below the
-    // top margin (y) and let the content scroll (flick) when it doesn't fit.
-    height: parent ? Math.min(implicitHeight, parent.height - y - 12) : implicitHeight
+    // Don't run off the bottom on a short window: cap to the space between the
+    // top margin (y) and the reserve, and let the content scroll (flick) when it
+    // doesn't fit.
+    height: parent ? Math.min(implicitHeight, parent.height - y - bottomReserve) : implicitHeight
 
     // Soft drop shadow for a floating-card feel (drawn behind the card).
     Rectangle {
@@ -111,6 +116,8 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 0
                 Label {
+                    // Lets the column stretch, keeping the chevron at the edge (Q1-D7).
+                    Layout.fillWidth: true
                     text: qsTr("Trains on Map")
                     font.bold: true
                     font.pointSize: TypeScale.subhead

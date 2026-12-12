@@ -13,6 +13,10 @@ ApplicationWindow {
     visible: true
     width: 1100
     height: 820
+    // Wide enough for the sidebar beside a right-hand panel, tall enough for the
+    // sidebar's two cards (Q1-I1).
+    minimumWidth: 660
+    minimumHeight: 480
     title: qsTr("Trains on Map — Finland (Digitraffic)")
     color: Theme.windowBg
 
@@ -288,6 +292,7 @@ ApplicationWindow {
         MapItemView {
             model: fmiWeather.model
             delegate: MapQuickItem {
+                id: weatherItem
                 required property var model
                 visible: map.weatherZoomOk
                 coordinate: model.coordinate
@@ -298,13 +303,13 @@ ApplicationWindow {
                     radius: 3
                     color: Theme.cardBg
                     border.width: 1
-                    border.color: model.tempC < 0 ? Theme.weatherCold : Theme.weatherWarm
+                    border.color: weatherItem.model.tempC < 0 ? Theme.weatherCold : Theme.weatherWarm
                     implicitWidth: chipText.implicitWidth + 8
                     implicitHeight: chipText.implicitHeight + 3
                     Text {
                         id: chipText
                         anchors.centerIn: parent
-                        text: model.tempText
+                        text: weatherItem.model.tempText
                         textFormat: Text.PlainText
                         font.pointSize: TypeScale.caption
                         color: Theme.textStrong
@@ -318,6 +323,7 @@ ApplicationWindow {
         MapItemView {
             model: trainClient.stations
             delegate: MapQuickItem {
+                id: stationItem
                 required property var model
                 visible: map.stationZoomOk
                 coordinate: model.coordinate
@@ -333,7 +339,7 @@ ApplicationWindow {
                     TapHandler {
                         margin: 7
                         onTapped: {
-                            stationBoard.show(model.code, model.name)
+                            stationBoard.show(stationItem.model.code, stationItem.model.name)
                             trainDetails.clear()   // right panel shows one thing
                         }
                     }
@@ -521,6 +527,8 @@ ApplicationWindow {
         punctuality: trainClient.punctuality
         statusText: trackService.status.length > 0 ? trackService.status : trainClient.status
         mapZoom: map.zoomLevel
+        // The list card below, its 10 px gap and the 12 px window margin.
+        bottomReserve: trainListPanel.minimumHeight + 10 + 12
 
         onRefreshRequested: trainClient.refresh()
     }

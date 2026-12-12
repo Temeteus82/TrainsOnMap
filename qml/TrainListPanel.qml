@@ -21,7 +21,7 @@ Rectangle {
     id: root
 
     /// A TrainFilterModel wrapping TrainListModel.
-    required property var model
+    required property TrainFilterModel model
     /// Total live trains, for the "N of M" header.
     property int totalCount: 0
 
@@ -35,6 +35,10 @@ Rectangle {
     implicitWidth: 268
     // Only consulted while collapsed — expanded, Main.qml sets the height.
     implicitHeight: header.implicitHeight + 24
+    /// The least this card is useful at: its header when collapsed, otherwise
+    /// also the search field and two rows. Main.qml keeps InfoPanel off it.
+    readonly property real minimumHeight:
+        collapsed ? implicitHeight : implicitHeight + search.implicitHeight + 2 * 8 + 2 * 40
     color: Theme.cardBg
     border.color: Theme.hairline
     border.width: 1

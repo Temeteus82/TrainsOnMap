@@ -31,11 +31,15 @@ See [docs/qml-review-2026-12-11.md](docs/qml-review-2026-12-11.md).
       QML warnings. Not exercised by hand.
 
 ### 📋 Follow-ups
-- [ ] Q1-I1: check whether a tall InfoPanel pushes the train list off-screen
-      on short windows; set a window `minimumHeight`.
-- [ ] Q1-I2: profile hidden marker labels at country zoom.
-- [ ] Q1-L1–L6: lint cleanups (ordering, transparent Rectangles, typed
-      properties, qualified delegate `model` access).
+- [x] Q1-I1 (2026-12-12): opening the settings group pushed the train list off
+      the window, even at the default size. The sidebar now reserves room for
+      the list, and the window has a 660×480 minimum.
+- [x] Q1-I2: hidden marker labels measured; too cheap to be worth changing.
+- [x] Q1-L1–L6: typed panel properties, qualified delegate `model` access, no
+      per-row clip in the timetable. The rest is style or false positives.
+- [x] Q1-D7: the detail panel's close button and the sidebar's chevron sit at
+      the right edge again.
+- [ ] Try by hand: drag and pinch starting on a marker, zoom across level 8.
 
 ---
 

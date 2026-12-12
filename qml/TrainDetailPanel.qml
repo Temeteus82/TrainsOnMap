@@ -11,7 +11,7 @@ Rectangle {
     id: root
 
     // Bound to a TrainDetailsService instance from Main.qml.
-    required property var details
+    required property TrainDetailsService details
 
     // Tier-2 map-match diagnostics for this train: { offset, tunniste, onRoute }.
     // Defaulted so the panel works if the host doesn't supply it.
@@ -69,6 +69,10 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 2
                 Label {
+                    // One filling child, or the column won't stretch and the
+                    // close button floats mid-header (Q1-D7).
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                     text: root.details.title
                     font.bold: true
                     font.pointSize: TypeScale.title
@@ -164,7 +168,7 @@ Rectangle {
             text: {
                 if (!root.matchInfo)
                     return ""
-                var parts = []
+                const parts = []
                 if (root.matchInfo.offset !== undefined && root.matchInfo.offset >= 0) {
                     const where = root.matchInfo.onRoute ? qsTr("on route") : qsTr("nearest track")
                     parts.push(where + " · " + qsTr("%1 m off").arg(Math.round(root.matchInfo.offset)))
@@ -246,7 +250,7 @@ Rectangle {
                         required property string label
                         required property string vehicleType
                         required property string powerType
-                        required property var amenities
+                        required property list<string> amenities
 
                         width: carGrid.cellW
                         height: carGrid.cellH
@@ -529,7 +533,6 @@ Rectangle {
                 id: stopRow
                 width: ListView.view.width
                 height: rowLayout.implicitHeight + 12
-                clip: true
 
                 // ItemDelegate's stock background is painted from the *system*
                 // palette, not the app theme, so in dark mode it put a light fill
@@ -619,8 +622,8 @@ Rectangle {
                                 Layout.preferredHeight: nextLabel.implicitHeight + 2
                                 Layout.preferredWidth: nextLabel.implicitWidth + 12
                                 Label {
-                                    textFormat: Text.PlainText
                                     id: nextLabel
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: qsTr("NEXT")
                                     color: Theme.accentText
