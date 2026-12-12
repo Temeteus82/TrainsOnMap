@@ -10,7 +10,7 @@ import TrainsOnMap
 Rectangle {
     id: root
 
-    required property var service   // StationBoardService
+    required property StationBoardService service
 
     color: Theme.cardBg
     border.color: Theme.hairline
