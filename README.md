@@ -245,7 +245,10 @@ window from `delay.meta.json`, slides it (same length) to end yesterday, fetches
 only the new days, and replaces the model only if the new one beats it on the new
 held-out days, which the old model never trained on. Exit codes: 0 written or
 already up to date, 2 does not beat the baselines, 3 does not beat the committed
-model. Commit the two files yourself after reading the diff of `delay.meta.json`. Set
+model. `--grow` works the same way but keeps the window's first day, so the new
+days are added and no old ones are dropped (training gets slower as the window
+grows). Both download any day missing from `build/delay-cache/`, not only the new
+ones. Commit the two files yourself after reading the diff of `delay.meta.json`. Set
 `TRAINSONMAP_DELAY_MODEL=/path/to/other.bifxml` to try a different network
 without rebuilding. Verified on macOS (Homebrew Clang) and on Windows with
 llvm-mingw (Clang 22, 2026-11-29; build aGrUM with the same toolchain on `PATH`
