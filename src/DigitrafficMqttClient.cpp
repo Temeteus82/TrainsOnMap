@@ -40,6 +40,8 @@ constexpr int kMaxPacketBytes = 1 << 20;   // 1 MiB
 DigitrafficMqttClient::DigitrafficMqttClient(QObject *parent)
     : QObject(parent)
     , m_socket(new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this))
+    , m_brokerUrl(QString::fromLatin1(kBrokerUrl))
+    , m_livenessMs(kLivenessMs)
     , m_reconnectDelayMs(kReconnectMinMs)
 {
     connect(m_socket, &QWebSocket::connected, this, &DigitrafficMqttClient::onSocketConnected);
@@ -67,7 +69,7 @@ DigitrafficMqttClient::DigitrafficMqttClient(QObject *parent)
 
     m_pingTimer.setInterval(kKeepAliveSecs * 1000 / 2);
     connect(&m_pingTimer, &QTimer::timeout, this, [this] {
-        if (m_lastRx.isValid() && m_lastRx.elapsed() > kLivenessMs)
+        if (m_lastRx.isValid() && m_lastRx.elapsed() > m_livenessMs)
             dropConnection("no data from the broker within the keep-alive window");
         else
             send(mqttwire::buildPingReq());
@@ -119,7 +121,7 @@ void DigitrafficMqttClient::openConnection()
         return;
 
     setStatus(QStringLiteral("Connecting…"));
-    QNetworkRequest request{QUrl(QString::fromLatin1(kBrokerUrl))};
+    QNetworkRequest request{m_brokerUrl};
     request.setRawHeader("Origin", "https://www.digitraffic.fi");
     // Identify on the handshake too: the REST calls do, and a broker connection
     // that identifies differently is still the same client to Digitraffic.
