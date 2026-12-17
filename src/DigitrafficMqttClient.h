@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QTimer>
+#include <QUrl>
 #include <QtQmlIntegration>
 
 #include "TrainListModel.h"
@@ -81,7 +82,12 @@ private:
     void setConnected(bool connected);
     void setStatus(const QString &status);
 
+    // tst_mqttclient points the client at a local broker and shortens its timers.
+    friend class TestMqttClient;
+
     QWebSocket *m_socket = nullptr;
+    QUrl m_brokerUrl;
+    qint64 m_livenessMs;       ///< silence after which the link counts as half-open (CPP2-I5)
     TrainListModel *m_model = nullptr;
     QTimer m_pingTimer;        ///< MQTT keep-alive
     QTimer m_reconnectTimer;   ///< retry after a drop while active

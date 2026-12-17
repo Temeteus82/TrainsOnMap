@@ -508,6 +508,13 @@ qt_add_executable(tst_mqttcodec
 target_link_libraries(tst_mqttcodec PRIVATE trainsonmap_testcore Qt6::Test)
 add_test(NAME mqttcodec COMMAND tst_mqttcodec)
 
+# The MQTT client against a local QWebSocketServer broker: SUBACK return codes,
+# the CONNACK and liveness watchdogs, and the reconnect backoff (CPP2-I1/I5/I6).
+qt_add_executable(tst_mqttclient
+    tests/tst_mqttclient.cpp)
+target_link_libraries(tst_mqttclient PRIVATE trainsonmap_testcore Qt6::Test)
+add_test(NAME mqttclient COMMAND tst_mqttclient)
+
 # The nearest-neighbour scan behind marker label declutter. Visiting only j > i
 # and writing the one haversine to both rows is a halving that is easy to break
 # one-sidedly, and nothing else in the suite touches TrainListModel directly.
