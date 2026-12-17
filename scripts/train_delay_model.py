@@ -8,9 +8,11 @@ written only if it beats both baselines on held-out days, otherwise the script
 exits non-zero and leaves the old model in place.
 
 --update slides the committed model's window (same length) up to yesterday,
-fetching only the new days, and also requires the new network to beat the
+fetching any day not in the cache, and also requires the new network to beat the
 committed one on the new held-out days by more than MIN_GAIN log-loss (exit 3
 otherwise). Exit 0 with nothing written if the model is already up to date.
+--grow does the same but keeps the window's first day, so the window grows by the
+new days and no old ones are dropped.
 
 Needs pyAgrum and pandas, e.g. in a venv outside the repo:
 
@@ -371,7 +373,11 @@ def main() -> int:
                     help="slide the committed model's window up to yesterday (same length; "
                          "--days/--end-date are ignored) and write the result only if it also "
                          "beats the committed model on the new held-out days")
+    ap.add_argument("--grow", action="store_true",
+                    help="like --update, but keep the window's first day: the window grows "
+                         "to yesterday and no old days are dropped")
     args = ap.parse_args()
+    args.update = args.update or args.grow
 
     import pandas as pd
     import pyagrum as gum
@@ -385,11 +391,15 @@ def main() -> int:
         if last >= yesterday:
             print(f"model is up to date (data through {last:%d.%m.%Y})")
             return 0
-        args.days, args.end_date = (last - first).days + 1, yesterday
-        new = sum(1 for k in range((yesterday - last).days)
-                  if not (CACHE / f"{last + dt.timedelta(days=k + 1)}.json.gz").exists())
-        print(f"updating: {(yesterday - last).days} days since {last:%d.%m.%Y} "
-              f"({new} to fetch), window {args.days} days")
+        if args.grow:
+            args.days = (yesterday - first).days + 1
+        else:
+            args.days = (last - first).days + 1
+        args.end_date = yesterday
+        missing = sum(1 for k in range(args.days)
+                      if not (CACHE / f"{yesterday - dt.timedelta(days=k)}.json.gz").exists())
+        print(f"{'growing' if args.grow else 'updating'}: {(yesterday - last).days} days since "
+              f"{last:%d.%m.%Y} ({missing} to fetch), window {args.days} days")
         previous = gum.loadBN(str(MODELS / "delay.bifxml"))
 
     days = [args.end_date - dt.timedelta(days=k) for k in range(args.days - 1, -1, -1)]
@@ -463,8 +473,9 @@ def main() -> int:
         print("\nthe network does not beat both baselines on log-loss; model not written",
               file=sys.stderr)
         return 2
-    # The window slides forward, so the new test days postdate the old model's training
-    # days too: this is a fair head-to-head on data neither model learned from.
+    # The window's end moves forward by d days and its held-out sixth grows by at most
+    # d // 6 + 1, so the split never moves back (sliding or --grow): the new test days
+    # postdate the old model's training days, a fair head-to-head on data neither learned.
     if previous is not None and not args.force and \
             metrics["previous"]["log_loss"] - metrics["network"]["log_loss"] <= MIN_GAIN:
         print(f"\nthe new network does not beat the committed one by more than {MIN_GAIN} "

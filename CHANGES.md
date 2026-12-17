@@ -83,6 +83,13 @@ See [docs/qml-review-2026-12-11.md](docs/qml-review-2026-12-11.md).
       beats the committed one on the new held-out days by more than
       `MIN_GAIN` (1e-4 log-loss); exit 3 otherwise. `delay.meta.json` records
       the previous window and its score under `previous`.
+- [x] `train_delay_model.py --grow` works like `--update` but keeps the
+      window's first day, so new days are added and no old ones are dropped.
+
+### 🐛 Bug fixes
+- [x] `--update` reported only the days after the old window as "to fetch";
+      it now counts every day missing from `build/delay-cache/`, which is what
+      it actually downloads (the whole window when the cache is gone).
 
 ### ✅ Verification
 - [x] 2-year vs 1-year window, both scored on 30.09–28.11.2026 (unseen by
@@ -91,6 +98,12 @@ See [docs/qml-review-2026-12-11.md](docs/qml-review-2026-12-11.md).
 - [x] `--update` on an up-to-date model exits 0; on a model whose metadata ends
       a month early it retrains, ties the committed network (0.6116 both) and
       exits 3 without writing; with `--force` it writes and fills `previous`.
+- [x] `--grow` vs `--update` from a 12-day model (27.11–08.12.2026), pyAgrum
+      3.5.1, 2026-12-16: `--grow` kept 27.11 and grew to 19 days (127,564
+      training samples), `--update` slid to 04.12–15.12; both test splits moved
+      forward and both beat the starting model (0.6177 vs 0.6311 and 0.6350 vs
+      0.6444 log-loss). A second `--grow` exits 0 as up to date. The grown
+      network passes `tst_delaypredictor`'s shipped-model check.
 
 ---
 
