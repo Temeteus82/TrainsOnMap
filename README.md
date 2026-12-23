@@ -440,10 +440,10 @@ matching compiler, and Run.
 
 ## Ideas for next steps
 
-The open work is **UI/accessibility**, not features. The round-2 audit
-([`docs/ui-audit-round2.md`](docs/ui-audit-round2.md)) is the source of truth and
-carries the measured contrast ratios, the WCAG references, and a suggested order.
-**Both Criticals are now closed**, along with 9 of the other findings:
+The UI/accessibility audits are closed: every finding in
+[round 2](docs/ui-audit-round2.md) and [round 3](docs/ui-audit-round3.md) is
+resolved. Both documents carry the measured contrast ratios and the WCAG
+references. The two Criticals from round 2 shaped the app the most:
 
 - **U2-C1 / U2-O1** — the train list. Selecting a train is what this app is
   *for*, and on the map it is pointer-only: an unlabelled `MapQuickItem` is
@@ -461,12 +461,11 @@ carries the measured contrast ratios, the WCAG references, and a suggested order
   each hue independently collapses `S` onto `HL` and `T` onto `PYO`; the light
   branch keeps juliadata.fi parity untouched.
 
-**Still open:** U2-W3/W4 (focus management — now the cheapest next step, since
-the list gives the sidebar a real focus chain), U2-W2 (type scale), U2-W6
-(localisation), U2-W9/W10 (first-run view and sidebar density — W10 got *worse*
-with the list added), and U2-O2/O4.
+**Still open:** the unchecked items in `CHANGES.md`, mostly checks to do by hand
+in the running app (keyboard, screen reader, gestures on markers). Station dots
+on the map are still pointer-only.
 
-**Features** are a different story — nothing is queued. Favourite/pinned trains
+**Features:** nothing is queued. Favourite/pinned trains
 and "nearest trains to me" were both considered and declined; a `/trains/{date}`
 summary cache is deferred only because `/live-trains` already covers the same
 need. Recently shipped: a **station departure board** (click a station dot),
