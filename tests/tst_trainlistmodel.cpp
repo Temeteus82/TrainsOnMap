@@ -128,9 +128,8 @@ private slots:
         TrainStatus late;
         late.delayMinutes = 7;
         late.known = true;
-        m.setTrainStatuses({ { key1, late } });
-        m.setTrainMetadata({ { key1, QStringLiteral("IC") } },
-                           { { key1, QStringLiteral("Long-distance") } }, {});
+        const TrainMeta lateIc{QStringLiteral("IC"), QStringLiteral("Long-distance"), {}, late};
+        m.setTrainMetadata({ { key1, lateIc } });
 
         // Denormalised reads: the stamped row serves the roles.
         QCOMPARE(m.data(m.index(1, 0), TrainListModel::DelayMinutesRole).toInt(), 7);
@@ -140,14 +139,14 @@ private slots:
 
         QSignalSpy dataSpy(&m, &QAbstractItemModel::dataChanged);
 
-        // Same maps again: nothing changed, nothing emitted.
-        m.setTrainStatuses({ { key1, late } });
+        // Same map again: nothing changed, nothing emitted.
+        m.setTrainMetadata({ { key1, lateIc } });
         QCOMPARE(dataSpy.count(), 0);
 
         // One train's status changes: one emission spanning only its row.
         TrainStatus onTime;
         onTime.known = true;
-        m.setTrainStatuses({ { key0, onTime }, { key1, late } });
+        m.setTrainMetadata({ { key0, {{}, {}, {}, onTime} }, { key1, lateIc } });
         QCOMPARE(dataSpy.count(), 1);
         QCOMPARE(dataSpy.at(0).at(0).toModelIndex().row(), 0);
         QCOMPARE(dataSpy.at(0).at(1).toModelIndex().row(), 0);
@@ -179,9 +178,8 @@ private slots:
         st.known = true;
         const TrainKey fresh{QStringLiteral("2026-08-29"), 100};
         const TrainKey aged{QStringLiteral("2026-08-29"), 101};
-        m.setTrainMetadata({}, { { fresh, QStringLiteral("Commuter") },
-                                 { aged, QStringLiteral("Commuter") } }, {});
-        m.setTrainStatuses({ { fresh, st }, { aged, st } });
+        const TrainMeta commuter{{}, QStringLiteral("Commuter"), {}, st};
+        m.setTrainMetadata({ { fresh, commuter }, { aged, commuter } });
 
         auto ringOf = [&m](int row) {
             return m.data(m.index(row, 0), TrainListModel::RingStateRole).toString();

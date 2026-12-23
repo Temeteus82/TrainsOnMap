@@ -21,7 +21,7 @@ Findings are ranked most severe first. Everything above the investigation target
 | CPP2-I1, I5, I6, I10 + `MqttCodec` test | **Fixed** in #100 (see [round 3](code-review-2026-11-13.md)). `tst_mqttcodec` covers the codec and `tst_mqttclient` the client's watchdogs, backoff and SUBACK handling. |
 | CPP2-I2, I3, I4, I7, I8 | **Fixed** in #100 (see [round 3](code-review-2026-11-13.md)). |
 | Below the cap: raw service pointers, no WebSocket size cap | **Fixed** 2026-12-23: `QPointer` members, and a 4 MiB limit on incoming messages and frames. |
-| Other items below the target cap | Open, low priority. Rechecked against the source on 2026-12-23: only the empty namespace in `StationBoardService.cpp` is gone. |
+| Other items below the target cap | **Fixed** 2026-12-23: filter-change order, one `TrainMeta` table instead of four (routes stay separate), no emission for constant or unread roles, shared `parseIso`, one lookup in `applyOne`, one metadata fetcher. |
 
 ---
 

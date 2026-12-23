@@ -42,6 +42,21 @@ constexpr qint64 kFullCategoriesIntervalMs = 5 * 60 * 1000;
 // that is one attempt per 8 min during a long outage — quiet enough not to
 // hammer a dead network, soon enough that recovery is not noticeable.
 constexpr int kMetadataBackoffMax = 8;
+
+/// code -> name from a metadata array, skipping entries without a code.
+QHash<QString, QString> namesByCode(const QJsonArray &arr, QLatin1String codeKey,
+                                    QLatin1String nameKey)
+{
+    QHash<QString, QString> names;
+    names.reserve(arr.size());
+    for (const QJsonValue &v : arr) {
+        const QJsonObject o = v.toObject();
+        const QString code = o.value(codeKey).toString();
+        if (!code.isEmpty())
+            names.insert(code, o.value(nameKey).toString());
+    }
+    return names;
+}
 }
 
 DigitrafficClient::DigitrafficClient(QObject *parent, QNetworkAccessManager *net)
@@ -59,9 +74,7 @@ DigitrafficClient::DigitrafficClient(QObject *parent, QNetworkAccessManager *net
     // so they need no separate poll — and stay quiet when polling is stopped.
 
     // First attempt now; refresh() re-issues any that fail (see retryMetadata()).
-    fetchStations();          // station coordinates for parked-train pinning
-    fetchCauseCategories();   // delay-cause code -> name
-    fetchDetailedCauseCategories();   // detailed delay-cause code -> name
+    fetchMissingMetadata();
 }
 
 void DigitrafficClient::setActive(bool active)
@@ -160,10 +173,7 @@ void DigitrafficClient::handleCategories(QNetworkReply *reply, bool full)
     // version baseline) first, so trains that have left the fleet fall out and the
     // route cache can evict them. A delta merges onto what we already have.
     if (full) {
-        m_accTypes.clear();
-        m_accCategories.clear();
-        m_accLines.clear();
-        m_accStatuses.clear();
+        m_accMeta.clear();
         m_accRoutes.clear();
         m_liveVersion = 0;
     }
@@ -179,13 +189,14 @@ void DigitrafficClient::handleCategories(QNetworkReply *reply, bool full)
         // upsert keeps the accumulated maps correct.
         m_liveVersion = std::max(m_liveVersion, o.value("version").toInteger(0));
 
-        m_accTypes.insert(key, o.value("trainType").toString());
-        m_accCategories.insert(key, o.value("trainCategory").toString());
+        TrainMeta meta;
+        meta.type = o.value("trainType").toString();
+        meta.category = o.value("trainCategory").toString();
         // commuterLineID is "" for non-commuter trains; kept as-is so the badge
         // label can test for emptiness.
-        m_accLines.insert(key, o.value("commuterLineID").toString());
+        meta.commuterLine = o.value("commuterLineID").toString();
 
-        TrainStatus st;
+        TrainStatus &st = meta.status;
         st.known = true;
         st.cancelled = o.value("cancelled").toBool();
         st.running = o.value("runningCurrently").toBool();
@@ -214,7 +225,7 @@ void DigitrafficClient::handleCategories(QNetworkReply *reply, bool full)
         route.codes = RailGraph::canonicalRouteCodes(rawCodes);
         route.key = RailGraph::routeKey(route.codes);
 
-        m_accStatuses.insert(key, st);
+        m_accMeta.insert(key, std::move(meta));
         if (!route.codes.isEmpty())
             m_accRoutes.insert(key, std::move(route));
         else
@@ -223,8 +234,7 @@ void DigitrafficClient::handleCategories(QNetworkReply *reply, bool full)
 
     // Push the full accumulated state to the model (the setters replace wholesale)
     // and re-drive route precompute/eviction against the whole known fleet.
-    m_model->setTrainMetadata(m_accTypes, m_accCategories, m_accLines);
-    m_model->setTrainStatuses(m_accStatuses);
+    m_model->setTrainMetadata(m_accMeta);
     m_model->setTrainRoutes(m_accRoutes);
     recomputePunctuality();
 
@@ -237,39 +247,49 @@ void DigitrafficClient::handleCategories(QNetworkReply *reply, bool full)
     }
 }
 
-void DigitrafficClient::fetchStations()
+void DigitrafficClient::fetchMissingMetadata()
 {
-    if (!m_stationsFetch.needsRequest())
+    // Station coordinates for parked-train pinning, and names. Until it lands,
+    // snapping to a station is off.
+    fetchMetadata(m_stationsFetch, kStationsUrl, "metadata/stations",
+                  &DigitrafficClient::applyStations);
+    // Delay-cause code -> name. Until it lands the delay-cause line is blank.
+    fetchMetadata(m_causeFetch, kCauseCategoriesUrl, "metadata/cause-category-codes",
+                  &DigitrafficClient::applyCauseCategories);
+    // The finer codes. Until they land, causes stay at the coarser top level.
+    fetchMetadata(m_detailedCauseFetch, kDetailedCauseCategoriesUrl,
+                  "metadata/detailed-cause-category-codes",
+                  &DigitrafficClient::applyDetailedCauseCategories);
+}
+
+void DigitrafficClient::fetchMetadata(MetadataFetch &fetch, const char *url, const char *endpoint,
+                                      void (DigitrafficClient::*apply)(const QJsonArray &))
+{
+    if (!fetch.needsRequest())
         return;
-    QNetworkRequest req{QUrl(QString::fromLatin1(kStationsUrl))};
+    QNetworkRequest req{QUrl(QString::fromLatin1(url))};
     req.setRawHeader("Digitraffic-User", digitraffic::kUserAgent);
     QNetworkReply *reply = m_net->get(req);
-    m_stationsFetch.inFlight = true;
+    fetch.inFlight = true;
     adjustPending(+1);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        handleStations(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, &fetch, endpoint, apply] {
+        reply->deleteLater();
+        fetch.inFlight = false;
+        fetch.attempted = true;
+        adjustPending(-1);
+        if (reply->error() != QNetworkReply::NoError) {
+            // Degraded until a retry lands; say why (CPP2-I3).
+            qWarning("%s: request failed: %ls", endpoint, qUtf16Printable(reply->errorString()));
+        } else if (const auto parsed = digitraffic::parseArray(reply->readAll(), endpoint)) {
+            fetch.loaded = true;
+            (this->*apply)(*parsed);
+        }
         reportPositions();
     });
 }
 
-void DigitrafficClient::handleStations(QNetworkReply *reply)
+void DigitrafficClient::applyStations(const QJsonArray &arr)
 {
-    reply->deleteLater();
-    m_stationsFetch.inFlight = false;
-    m_stationsFetch.attempted = true;
-    adjustPending(-1);
-    if (reply->error() != QNetworkReply::NoError) {
-        // Station snapping stays disabled until a retry lands (CPP2-I3).
-        qWarning("metadata/stations: request failed: %ls",
-                 qUtf16Printable(reply->errorString()));
-        return;
-    }
-
-    const auto parsed = digitraffic::parseArray(reply->readAll(), "metadata/stations");
-    if (!parsed)
-        return;
-
-    const QJsonArray arr = *parsed;
     QHash<QString, QGeoCoordinate> coords;
     coords.reserve(arr.size());
     m_stationNames.clear();
@@ -301,99 +321,20 @@ void DigitrafficClient::handleStations(QNetworkReply *reply)
     }
     m_model->setStationCoords(coords);
     m_stations->setStations(passengerStations);
-    m_stationsFetch.loaded = true;
     emit stationNamesChanged();
 }
 
-void DigitrafficClient::fetchCauseCategories()
+void DigitrafficClient::applyCauseCategories(const QJsonArray &arr)
 {
-    if (!m_causeFetch.needsRequest())
-        return;
-    QNetworkRequest req{QUrl(QString::fromLatin1(kCauseCategoriesUrl))};
-    req.setRawHeader("Digitraffic-User", digitraffic::kUserAgent);
-    QNetworkReply *reply = m_net->get(req);
-    m_causeFetch.inFlight = true;
-    adjustPending(+1);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        handleCauseCategories(reply);
-        reportPositions();
-    });
-}
-
-void DigitrafficClient::handleCauseCategories(QNetworkReply *reply)
-{
-    reply->deleteLater();
-    m_causeFetch.inFlight = false;
-    m_causeFetch.attempted = true;
-    adjustPending(-1);
-    if (reply->error() != QNetworkReply::NoError) {
-        // The delay-cause line stays blank until a retry lands (CPP2-I3).
-        qWarning("metadata/cause-category-codes: request failed: %ls",
-                 qUtf16Printable(reply->errorString()));
-        return;
-    }
-
-    const auto parsed = digitraffic::parseArray(reply->readAll(),
-                                                "metadata/cause-category-codes");
-    if (!parsed)
-        return;
-
-    const QJsonArray arr = *parsed;
-    m_causeCategoryNames.clear();
-    m_causeCategoryNames.reserve(arr.size());
-    for (const QJsonValue &v : arr) {
-        const QJsonObject o = v.toObject();
-        const QString code = o.value("categoryCode").toString();
-        if (!code.isEmpty())
-            m_causeCategoryNames.insert(code, o.value("categoryName").toString());
-    }
-    m_causeFetch.loaded = true;
+    m_causeCategoryNames = namesByCode(arr, QLatin1String("categoryCode"),
+                                       QLatin1String("categoryName"));
     emit causeCategoryNamesChanged();
 }
 
-void DigitrafficClient::fetchDetailedCauseCategories()
+void DigitrafficClient::applyDetailedCauseCategories(const QJsonArray &arr)
 {
-    if (!m_detailedCauseFetch.needsRequest())
-        return;
-    QNetworkRequest req{QUrl(QString::fromLatin1(kDetailedCauseCategoriesUrl))};
-    req.setRawHeader("Digitraffic-User", digitraffic::kUserAgent);
-    QNetworkReply *reply = m_net->get(req);
-    m_detailedCauseFetch.inFlight = true;
-    adjustPending(+1);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        handleDetailedCauseCategories(reply);
-        reportPositions();
-    });
-}
-
-void DigitrafficClient::handleDetailedCauseCategories(QNetworkReply *reply)
-{
-    reply->deleteLater();
-    m_detailedCauseFetch.inFlight = false;
-    m_detailedCauseFetch.attempted = true;
-    adjustPending(-1);
-    if (reply->error() != QNetworkReply::NoError) {
-        // Stays at the coarser top-level category until a retry lands (CPP2-I3).
-        qWarning("metadata/detailed-cause-category-codes: request failed: %ls",
-                 qUtf16Printable(reply->errorString()));
-        return;
-    }
-
-    const auto parsed = digitraffic::parseArray(reply->readAll(),
-                                                "metadata/detailed-cause-category-codes");
-    if (!parsed)
-        return;
-
-    const QJsonArray arr = *parsed;
-    m_detailedCauseCategoryNames.clear();
-    m_detailedCauseCategoryNames.reserve(arr.size());
-    for (const QJsonValue &v : arr) {
-        const QJsonObject o = v.toObject();
-        const QString code = o.value("detailedCategoryCode").toString();
-        if (!code.isEmpty())
-            m_detailedCauseCategoryNames.insert(code, o.value("detailedCategoryName").toString());
-    }
-    m_detailedCauseFetch.loaded = true;
+    m_detailedCauseCategoryNames = namesByCode(arr, QLatin1String("detailedCategoryCode"),
+                                               QLatin1String("detailedCategoryName"));
     emit causeCategoryNamesChanged();
 }
 
@@ -421,10 +362,7 @@ void DigitrafficClient::retryMetadata()
         return;
     }
 
-    // Each is a no-op unless that endpoint actually needs re-issuing.
-    fetchStations();
-    fetchCauseCategories();
-    fetchDetailedCauseCategories();
+    fetchMissingMetadata();
 
     // Thin out: attempt on the next cycle, then every 2nd, 4th … up to the cap.
     m_metadataBackoff = std::min(m_metadataBackoff * 2, kMetadataBackoffMax);
@@ -516,11 +454,11 @@ void DigitrafficClient::recomputePunctuality()
     // the /live-trains data already polled each cycle — no extra request.
     struct Tally { int onTime = 0; int total = 0; };
     QHash<QString, Tally> byCat;
-    for (auto it = m_accStatuses.constBegin(); it != m_accStatuses.constEnd(); ++it) {
-        const TrainStatus &st = it.value();
+    for (const TrainMeta &meta : std::as_const(m_accMeta)) {
+        const TrainStatus &st = meta.status;
         if (!st.known || !st.running || st.cancelled)
             continue;
-        const QString cat = m_accCategories.value(it.key());
+        const QString &cat = meta.category;
         if (cat != QLatin1String("Long-distance") && cat != QLatin1String("Commuter")
             && cat != QLatin1String("Cargo"))
             continue;

@@ -88,12 +88,11 @@ QVariant TrainListModel::data(const QModelIndex &index, int role) const
     case CoordinateRole:  return QVariant::fromValue(row.pos.coordinate);
     case SpeedRole:       return row.pos.speed;
     case BearingRole:     return row.bearing;
-    case TimestampRole:   return row.pos.timestamp;
-    case CategoryRole:    return row.category;
-    case TrainTypeRole:   return row.trainType;
-    case CommuterLineRole: return row.commuterLine;
+    case CategoryRole:    return row.meta.category;
+    case TrainTypeRole:   return row.meta.type;
+    case CommuterLineRole: return row.meta.commuterLine;
     case RingStateRole:   return row.ringState;
-    case DelayMinutesRole: return row.status.delayMinutes;
+    case DelayMinutesRole: return row.meta.status.delayMinutes;
     case AccuracyRole:    return row.pos.accuracy;
     case TrackOffsetRole: return row.trackOffsetMeters;
     case NearestNeighborRole: return row.nearestNeighborMeters;
@@ -104,7 +103,7 @@ QVariant TrainListModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> TrainListModel::roleNames() const
 {
     // Built once: the table is constant, and returning a copy of it is a COW
-    // refcount bump rather than a rebuild of 14 entries. (Function-local static
+    // refcount bump rather than a rebuild of 13 entries. (Function-local static
     // init is thread-safe, and nothing ever mutates this.)
     static const QHash<int, QByteArray> roles = {
         { TrainNumberRole, "trainNumber" },
@@ -112,7 +111,6 @@ QHash<int, QByteArray> TrainListModel::roleNames() const
         { CoordinateRole,  "coordinate" },
         { SpeedRole,       "speed" },
         { BearingRole,     "bearing" },
-        { TimestampRole,   "timestamp" },
         { CategoryRole,    "category" },
         { TrainTypeRole,   "trainType" },
         { CommuterLineRole, "commuterLine" },
@@ -277,10 +275,13 @@ void TrainListModel::applyOne(const TrainPosition &train)
     // An *equal* timestamp is dropped too (R3-1): it is the fix the row already
     // holds, re-delivered by the resync. Re-applying it moved the marker 0 m, which
     // reset the bearing, and re-matched it without a heading.
-    const auto existing = m_indexByKey.constFind(key);
-    if (existing != m_indexByKey.constEnd() && train.timestamp.isValid()
-        && m_rows.at(existing.value()).pos.timestamp.isValid()
-        && train.timestamp <= m_rows.at(existing.value()).pos.timestamp)
+    //
+    // `existing` stays valid until the insert at the end: nothing in between adds
+    // or removes rows, or emits.
+    const int rowIndex = m_indexByKey.value(key, -1);
+    Row *existing = rowIndex >= 0 ? &m_rows[rowIndex] : nullptr;
+    if (existing && train.timestamp.isValid() && existing->pos.timestamp.isValid()
+        && train.timestamp <= existing->pos.timestamp)
         return;
 
     // Teleport guard: drop a physically impossible jump from the last fix (a feed
@@ -289,8 +290,8 @@ void TrainListModel::applyOne(const TrainPosition &train)
     // implied speed — so a slow re-emergence after a long blackout still passes
     // and ordinary jitter is ignored. The streak cap re-acquires if our anchor
     // turns out to be the stale one. See kMaxPlausibleSpeedKmh.
-    if (existing != m_indexByKey.constEnd() && train.coordinate.isValid()) {
-        Row &r = m_rows[existing.value()];
+    if (existing && train.coordinate.isValid()) {
+        Row &r = *existing;
         if (r.rawCoordinate.isValid() && r.outlierStreak < kMaxOutlierStreak) {
             const double jump = r.rawCoordinate.distanceTo(train.coordinate);
             const qint64 dt = (r.pos.timestamp.isValid() && train.timestamp.isValid())
@@ -333,11 +334,10 @@ void TrainListModel::applyOne(const TrainPosition &train)
     double prevChainage = -1.0;
     bool wasOnRoute = false;
     QGeoCoordinate prevCoord;   // the row's last (matched) position, for heading + bearing
-    const auto rit = m_indexByKey.constFind(key);
-    if (rit != m_indexByKey.constEnd()) {
-        prevChainage = m_rows.at(rit.value()).chainage;
-        wasOnRoute = m_rows.at(rit.value()).onRoute;
-        prevCoord = m_rows.at(rit.value()).pos.coordinate;
+    if (existing) {
+        prevChainage = existing->chainage;
+        wasOnRoute = existing->onRoute;
+        prevCoord = existing->pos.coordinate;
     }
     double newChainage = prevChainage;
 
@@ -356,11 +356,8 @@ void TrainListModel::applyOne(const TrainPosition &train)
         // Estimate the progress since the last fix (speed·Δt) so the route matcher
         // can window its search around the carried chainage.
         qint64 dtSecs = 0;
-        if (rit != m_indexByKey.constEnd()) {
-            const Row &r = m_rows.at(rit.value());
-            if (r.pos.timestamp.isValid() && train.timestamp.isValid())
-                dtSecs = r.pos.timestamp.secsTo(train.timestamp);
-        }
+        if (existing && existing->pos.timestamp.isValid() && train.timestamp.isValid())
+            dtSecs = existing->pos.timestamp.secsTo(train.timestamp);
         const double advance = dtSecs > 0 ? (train.speed / 3.6) * double(dtSecs) : 0.0;
 
         QGeoCoordinate snapped = raw;
@@ -427,10 +424,8 @@ void TrainListModel::applyOne(const TrainPosition &train)
         matched.coordinate = snapped;
     }
 
-    const auto it = m_indexByKey.constFind(key);
-    if (it != m_indexByKey.constEnd()) {
-        const int rowIndex = it.value();
-        Row &row = m_rows[rowIndex];
+    if (existing) {
+        Row &row = *existing;
         // Staleness was already rejected at the top of applyOne (#11).
         // A sub-metre move has no usable azimuth: keep the last bearing rather than
         // swinging the arrow to north (R3-1).
@@ -444,8 +439,8 @@ void TrainListModel::applyOne(const TrainPosition &train)
         restampRing(row);   // the emission below already names RingStateRole
         const QModelIndex idx = index(rowIndex);
         emit dataChanged(idx, idx,
-                         { CoordinateRole, SpeedRole, BearingRole, TimestampRole,
-                           DepartureDateRole, RingStateRole, AccuracyRole, TrackOffsetRole });
+                         { CoordinateRole, SpeedRole, BearingRole, RingStateRole,
+                           AccuracyRole, TrackOffsetRole });
         return;
     }
 
@@ -459,12 +454,9 @@ void TrainListModel::applyOne(const TrainPosition &train)
     row.matchedTunniste = matchedTunniste;
     row.chainage = newChainage;
     row.onRoute = onRoute;
-    // The side tables usually land before a mid-session insert; stamp them now
-    // — the setters only restamp rows that already exist (CPP-W11).
-    row.category = m_categoryByNumber.value(key);
-    row.trainType = m_typeByNumber.value(key);
-    row.commuterLine = m_lineByNumber.value(key);
-    row.status = m_statusByNumber.value(key);
+    // The metadata usually lands before a mid-session insert; stamp it now — the
+    // setter only restamps rows that already exist (CPP-W11).
+    row.meta = m_metaByKey.value(key);
     restampRing(row);
     m_rows.push_back(row);
     m_indexByKey.insert(key, newRow);
@@ -517,55 +509,27 @@ void TrainListModel::recomputeNearestNeighbors()
     emitChangedRuns(changed, { NearestNeighborRole });
 }
 
-void TrainListModel::setTrainMetadata(const QHash<TrainKey, QString> &types,
-                                      const QHash<TrainKey, QString> &categories,
-                                      const QHash<TrainKey, QString> &commuterLines)
+void TrainListModel::setTrainMetadata(const QHash<TrainKey, TrainMeta> &metadata)
 {
-    m_typeByNumber = types;
-    m_categoryByNumber = categories;
-    m_lineByNumber = commuterLines;
+    m_metaByKey = metadata;
     // Stamp the values onto the rows (CPP-W11) and note which ones actually
     // changed: most polls are deltas touching a handful of trains, so the old
     // whole-model emission repainted every marker for nothing (CPP-W9).
     QVector<bool> changed(m_rows.size(), false);
     for (int i = 0; i < m_rows.size(); ++i) {
         Row &row = m_rows[i];
-        const TrainKey key = keyOf(row.pos);
-        const QString type = m_typeByNumber.value(key);
-        const QString category = m_categoryByNumber.value(key);
-        const QString line = m_lineByNumber.value(key);
-        if (type == row.trainType && category == row.category && line == row.commuterLine)
-            continue;
-        row.trainType = type;
-        row.category = category;
-        row.commuterLine = line;
-        changed[i] = true;
-    }
-    // Category gates the delay ring, so restamp after stamping the metadata.
-    for (int i = 0; i < m_rows.size(); ++i)
-        if (restampRing(m_rows[i]))
+        TrainMeta meta = m_metaByKey.value(keyOf(row.pos));
+        if (!(meta == row.meta)) {
+            row.meta = std::move(meta);
             changed[i] = true;
-    // RingStateRole too: ringStateFor() gates the delay ring on category,
-    // so a category change can change the ring even if status is unchanged.
-    emitChangedRuns(changed,
-                    { CategoryRole, TrainTypeRole, CommuterLineRole, RingStateRole });
-}
-
-void TrainListModel::setTrainStatuses(const QHash<TrainKey, TrainStatus> &statuses)
-{
-    m_statusByNumber = statuses;
-    QVector<bool> changed(m_rows.size(), false);
-    for (int i = 0; i < m_rows.size(); ++i) {
-        const TrainStatus st = m_statusByNumber.value(keyOf(m_rows.at(i).pos));
-        if (st == m_rows.at(i).status)
-            continue;
-        m_rows[i].status = st;
-        changed[i] = true;
-    }
-    for (int i = 0; i < m_rows.size(); ++i)
-        if (restampRing(m_rows[i]))
+        }
+        // After the stamp: the ring depends on both status and category. It also
+        // ages with the clock, so it can move on a row whose metadata didn't.
+        if (restampRing(row))
             changed[i] = true;
-    emitChangedRuns(changed, { RingStateRole, DelayMinutesRole });
+    }
+    emitChangedRuns(changed, { CategoryRole, TrainTypeRole, CommuterLineRole,
+                               RingStateRole, DelayMinutesRole });
 }
 
 void TrainListModel::emitChangedRuns(const QVector<bool> &changed, const QList<int> &roles)
@@ -584,7 +548,7 @@ void TrainListModel::emitChangedRuns(const QVector<bool> &changed, const QList<i
 
 QString TrainListModel::ringStateFor(const Row &row) const
 {
-    const TrainStatus &st = row.status;
+    const TrainStatus &st = row.meta.status;
     const bool flaggedRunning = st.known && st.running && !st.cancelled;
     const QDateTime now = QDateTime::currentDateTimeUtc();
 
@@ -617,8 +581,8 @@ QString TrainListModel::ringStateFor(const Row &row) const
     // Delay/readiness rings are only meaningful for scheduled passenger trains.
     // Cargo and special movements (locomotive, shunting, on-track machines) carry
     // no delay indication.
-    if (row.category != QLatin1String("Long-distance")
-        && row.category != QLatin1String("Commuter"))
+    if (row.meta.category != QLatin1String("Long-distance")
+        && row.meta.category != QLatin1String("Commuter"))
         return QStringLiteral("none");
 
     // Lateness takes precedence over the green ready ring: red at 15+ min late,

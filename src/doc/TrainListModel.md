@@ -18,7 +18,7 @@ computes a status-ring colour per train from its delay/running state and positio
 age.
 
 The header also defines the value types shared across the position pipeline
-(`TrainPosition`, `TrainStatus`, `TrainRoute`, `TrainKey`) and the
+(`TrainPosition`, `TrainStatus`, `TrainMeta`, `TrainRoute`, `TrainKey`) and the
 `parseTrainLocation` JSON helper used by both clients.
 
 ## 2. Project Structure and Dependencies
@@ -61,15 +61,14 @@ name in parentheses). Used as the `role` argument to `data()` and surfaced via
 | `CoordinateRole` | +3 | `QGeoCoordinate` (`coordinate`); bind directly to `MapQuickItem.coordinate`. The snapped position when matching is active. |
 | `SpeedRole` | +4 | Speed in km/h (`speed`). |
 | `BearingRole` | +5 | Heading in degrees, derived from successive positions (`bearing`). |
-| `TimestampRole` | +6 | UTC report time (`timestamp`). |
-| `CategoryRole` | +7 | Broad class — "Commuter"/"Long-distance"/"Cargo"/… (`category`). |
-| `TrainTypeRole` | +8 | Train type "IC"/"S"/… (`trainType`); drives marker colour. |
-| `CommuterLineRole` | +9 | Commuter line letter "R"/"Z"/… (`commuterLine`), "" if none. |
-| `RingStateRole` | +10 | Status-ring state "green"/"amber"/"red"/"stale"/"none" (`ringState`). |
-| `DelayMinutesRole` | +11 | Live delay at the last passed stop (`delayMinutes`). |
-| `AccuracyRole` | +12 | GPS uncertainty radius in metres (`accuracy`); −1 if unreported. |
-| `TrackOffsetRole` | +13 | Metres from the nearest rail after map-matching (`trackOffsetMeters`); −1 if not matched. |
-| `NearestNeighborRole` | +14 | Metres to the nearest other live train (`nearestNeighborMeters`); −1 if none. Drives label declutter near a busy terminus. Recomputed once per REST snapshot, not per MQTT upsert. |
+| `CategoryRole` | +6 | Broad class — "Commuter"/"Long-distance"/"Cargo"/… (`category`). |
+| `TrainTypeRole` | +7 | Train type "IC"/"S"/… (`trainType`); drives marker colour. |
+| `CommuterLineRole` | +8 | Commuter line letter "R"/"Z"/… (`commuterLine`), "" if none. |
+| `RingStateRole` | +9 | Status-ring state "green"/"amber"/"red"/"stale"/"none" (`ringState`). |
+| `DelayMinutesRole` | +10 | Live delay at the last passed stop (`delayMinutes`). |
+| `AccuracyRole` | +11 | GPS uncertainty radius in metres (`accuracy`); −1 if unreported. |
+| `TrackOffsetRole` | +12 | Metres from the nearest rail after map-matching (`trackOffsetMeters`); −1 if not matched. |
+| `NearestNeighborRole` | +13 | Metres to the nearest other live train (`nearestNeighborMeters`); −1 if none. Drives label declutter near a busy terminus. Recomputed once per REST snapshot, not per MQTT upsert. |
 
 ## 6. Public Member Variables
 
@@ -79,6 +78,9 @@ boundary:
 `TrainPosition` — one decoded position: `trainNumber` (int), `departureDate`
 (QString), `coordinate` (QGeoCoordinate, WGS84), `speed` (double km/h),
 `timestamp` (QDateTime UTC), `accuracy` (int m, −1 if unreported).
+
+`TrainMeta` — what `/live-trains` says about a train besides its route: `type`,
+`category`, `commuterLine` (QString) and `status` (`TrainStatus`).
 
 `TrainStatus` — live running status: `delayMinutes` (int), `cancelled` (bool),
 `running` (bool, `runningCurrently`), `known` (bool, false until `/live-trains`
@@ -141,17 +143,13 @@ cadence) and garbage-collects bearing history down to live trains.
 Inserts or updates a single train in place (the MQTT path) via `applyOne`; only
 the changed row is touched.
 
-#### void setTrainMetadata(const QHash<TrainKey, QString> &types, const QHash<TrainKey, QString> &categories, const QHash<TrainKey, QString> &commuterLines)
+#### void setTrainMetadata(const QHash<TrainKey, TrainMeta> &metadata)
 
-Supplies the type/category/commuter-line maps (from `/live-trains`). Markers are
-coloured by type/category and labelled by line/type; existing rows repaint
-(`dataChanged` over `CategoryRole`, `TrainTypeRole`, `CommuterLineRole`,
-`RingStateRole`).
-
-#### void setTrainStatuses(const QHash<TrainKey, TrainStatus> &statuses)
-
-Supplies the running-status map (delay/cancelled/running). Drives the marker
-status ring; existing rows repaint (`RingStateRole`, `DelayMinutesRole`).
+Supplies type, category, commuter line and running status per train (from
+`/live-trains`). Markers are coloured by type/category, labelled by line/type and
+ringed by status; only rows that changed repaint (`dataChanged` over
+`CategoryRole`, `TrainTypeRole`, `CommuterLineRole`, `RingStateRole`,
+`DelayMinutesRole`).
 
 #### void setMatcher(const TrackService *matcher)
 
@@ -213,7 +211,7 @@ instantiate the type.
 ## 14. Inter-Class Interactions
 
 - **`DigitrafficClient`** owns it and calls `updateTrains`, `setTrainMetadata`,
-  `setTrainStatuses`, `setTrainRoutes`, `setStationCoords`, `setMatcher`.
+  `setTrainRoutes`, `setStationCoords`, `setMatcher`.
 - **`DigitrafficMqttClient`** shares it and calls `upsertTrain`.
 - **`TrackService`** is consulted per fix (`matchOnRoute` then
   `matchToNetwork`).

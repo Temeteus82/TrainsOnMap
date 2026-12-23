@@ -30,6 +30,21 @@ struct TrainStatus {
     }
 };
 
+/// What /live-trains says about one train besides its route: the marker's
+/// colour and label, and its running status.
+struct TrainMeta {
+    QString type;           ///< "IC" / "S" / "HL" / ...
+    QString category;       ///< "Commuter" / "Long-distance" / ...
+    QString commuterLine;   ///< commuter line letter, "" if none
+    TrainStatus status;
+
+    friend bool operator==(const TrainMeta &a, const TrainMeta &b)
+    {
+        return a.type == b.type && a.category == b.category
+            && a.commuterLine == b.commuterLine && a.status == b.status;
+    }
+};
+
 /// A train is "late" from this many minutes behind schedule: the amber ring
 /// starts here, and the punctuality line counts anything below it as on time.
 /// One constant so the two can't disagree about a train exactly on it (CPP2-I4).
@@ -101,8 +116,7 @@ inline TrainPosition parseTrainLocation(const QJsonObject &o)
             tp.coordinate = QGeoCoordinate(lat, lon);
     }
     tp.speed = o.value(QStringLiteral("speed")).toDouble();
-    tp.timestamp = QDateTime::fromString(o.value(QStringLiteral("timestamp")).toString(),
-                                         Qt::ISODateWithMs);
+    tp.timestamp = digitraffic::parseIso(o.value(QStringLiteral("timestamp")).toString());
     // accuracy is the GPS uncertainty radius (m); absent on some fixes → -1.
     tp.accuracy = o.value(QStringLiteral("accuracy")).toInt(-1);
     return tp;
@@ -129,7 +143,6 @@ public:
         CoordinateRole,   ///< QGeoCoordinate, bind directly to MapQuickItem.coordinate
         SpeedRole,        ///< km/h
         BearingRole,      ///< degrees, derived from successive positions
-        TimestampRole,
         CategoryRole,     ///< "Commuter" / "Long-distance" / "Cargo" / … (broad class)
         TrainTypeRole,    ///< "IC" / "S" / "PYO" / "HL" / "T" / … (drives marker colour)
         CommuterLineRole, ///< "R" / "Z" / "U" / … commuter line letter, "" if none
@@ -159,17 +172,10 @@ public:
     /// row is touched, so existing markers don't flicker.
     void upsertTrain(const TrainPosition &train);
 
-    /// Supply (date,number) -> type, -> category and -> commuter-line maps (e.g.
-    /// from /live-trains). Markers are coloured by type/category and labelled by
-    /// line/type; existing rows repaint on change.
-    void setTrainMetadata(const QHash<TrainKey, QString> &types,
-                          const QHash<TrainKey, QString> &categories,
-                          const QHash<TrainKey, QString> &commuterLines);
-
-    /// Supply (date,number) -> live running status (delay / cancelled / running),
-    /// e.g. from /live-trains. Drives the marker status ring; existing rows
-    /// repaint on change.
-    void setTrainStatuses(const QHash<TrainKey, TrainStatus> &statuses);
+    /// Supply (date,number) -> type, category, commuter line and running status
+    /// (from /live-trains). Markers are coloured by type/category, labelled by
+    /// line/type and ringed by status; only rows that changed repaint.
+    void setTrainMetadata(const QHash<TrainKey, TrainMeta> &metadata);
 
     /// Re-evaluate every row's status ring and emit for the ones that changed.
     ///
@@ -177,7 +183,7 @@ public:
     /// kStalePositionSecs reads as stale — but QML binds the role once and only
     /// re-reads on a dataChanged naming it. So a train that stops reporting keeps
     /// its old colour until something else pokes the row (review CPP-I2). The
-    /// metadata/status setters and updateTrains() call this as part of their own
+    /// metadata setter and updateTrains() call this as part of their own
     /// pass; DigitrafficClient also calls it when a poll *fails*, which is exactly
     /// when no other path would.
     void refreshRingStates();
@@ -215,14 +221,10 @@ private:
         bool onRoute = false;             ///< last fix matched the scheduled route
         int outlierStreak = 0;            ///< consecutive rejected teleport fixes
 
-        // Denormalised from the side tables at write time (setTrainMetadata /
-        // setTrainStatuses / insert), so data() is a plain member read instead
-        // of ~7 TrainKey hashes per delegate repaint (CPP-W11), and so a
-        // refresh knows which rows actually changed (CPP-W9).
-        QString category;                 ///< "Commuter" / "Long-distance" / ...
-        QString trainType;                ///< "IC" / "S" / "HL" / ...
-        QString commuterLine;             ///< commuter line letter, "" if none
-        TrainStatus status;               ///< live running status
+        // Denormalised from m_metaByKey at write time (setTrainMetadata / insert),
+        // so data() is a plain member read instead of a TrainKey hash per role
+        // (CPP-W11), and so a refresh knows which rows actually changed (CPP-W9).
+        TrainMeta meta;
         QString ringState;                ///< last emitted marker ring; see restampRing()
     };
 
@@ -236,7 +238,7 @@ private:
 
     /// Emit dataChanged for `roles` over each contiguous run of rows flagged in
     /// `changed` — the delta-only replacement for the whole-model bursts the
-    /// metadata/status setters used to fire (CPP-W9).
+    /// metadata setter used to fire (CPP-W9).
     void emitChangedRuns(const QVector<bool> &changed, const QList<int> &roles);
 
     /// Recompute nearestNeighborMeters for every row (O(n^2) over the live
@@ -259,10 +261,7 @@ private:
 
     QVector<Row> m_rows;
     QHash<TrainKey, int> m_indexByKey;        ///< (date,number) -> row index
-    QHash<TrainKey, QString> m_categoryByNumber; ///< (date,number) -> category
-    QHash<TrainKey, QString> m_typeByNumber;     ///< (date,number) -> train type
-    QHash<TrainKey, QString> m_lineByNumber;     ///< (date,number) -> commuter line letter
-    QHash<TrainKey, TrainStatus> m_statusByNumber; ///< (date,number) -> live running status
+    QHash<TrainKey, TrainMeta> m_metaByKey;   ///< (date,number) -> type/category/line/status
     QHash<QString, QGeoCoordinate> m_stationCoords; ///< station short code -> coord
     QHash<TrainKey, TrainRoute> m_routeByKey;       ///< (date,number) -> scheduled route
 
