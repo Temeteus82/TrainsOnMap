@@ -100,6 +100,7 @@ void DigitrafficClient::refresh()
     QNetworkReply *reply = m_net->get(req);
     adjustPending(+1);
     connect(reply, &QNetworkReply::finished, this, [this, reply] { handleReply(reply); });
+    m_positionsSummary.clear();
     setStatus(QStringLiteral("Fetching train positions…"));
 
     refreshCategories();   // seed marker colours alongside the position snapshot
@@ -245,13 +246,17 @@ void DigitrafficClient::fetchStations()
     QNetworkReply *reply = m_net->get(req);
     m_stationsFetch.inFlight = true;
     adjustPending(+1);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] { handleStations(reply); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        handleStations(reply);
+        reportPositions();
+    });
 }
 
 void DigitrafficClient::handleStations(QNetworkReply *reply)
 {
     reply->deleteLater();
     m_stationsFetch.inFlight = false;
+    m_stationsFetch.attempted = true;
     adjustPending(-1);
     if (reply->error() != QNetworkReply::NoError) {
         // Station snapping stays disabled until a retry lands (CPP2-I3).
@@ -309,13 +314,17 @@ void DigitrafficClient::fetchCauseCategories()
     QNetworkReply *reply = m_net->get(req);
     m_causeFetch.inFlight = true;
     adjustPending(+1);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] { handleCauseCategories(reply); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        handleCauseCategories(reply);
+        reportPositions();
+    });
 }
 
 void DigitrafficClient::handleCauseCategories(QNetworkReply *reply)
 {
     reply->deleteLater();
     m_causeFetch.inFlight = false;
+    m_causeFetch.attempted = true;
     adjustPending(-1);
     if (reply->error() != QNetworkReply::NoError) {
         // The delay-cause line stays blank until a retry lands (CPP2-I3).
@@ -351,14 +360,17 @@ void DigitrafficClient::fetchDetailedCauseCategories()
     QNetworkReply *reply = m_net->get(req);
     m_detailedCauseFetch.inFlight = true;
     adjustPending(+1);
-    connect(reply, &QNetworkReply::finished, this,
-            [this, reply] { handleDetailedCauseCategories(reply); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        handleDetailedCauseCategories(reply);
+        reportPositions();
+    });
 }
 
 void DigitrafficClient::handleDetailedCauseCategories(QNetworkReply *reply)
 {
     reply->deleteLater();
     m_detailedCauseFetch.inFlight = false;
+    m_detailedCauseFetch.attempted = true;
     adjustPending(-1);
     if (reply->error() != QNetworkReply::NoError) {
         // Stays at the coarser top-level category until a retry lands (CPP2-I3).
@@ -454,22 +466,30 @@ void DigitrafficClient::handleReply(QNetworkReply *reply)
     }
 
     m_model->updateTrains(trains);
-    // Missing name/cause metadata is a known degraded state, not a rendering
-    // bug — say so rather than leaving the user with bare codes and no clue.
-    // Name what is actually missing: the cause maps can be out while the
-    // station names are in (R3-L3).
-    const QString gap = !m_stationsFetch.loaded
-        ? QStringLiteral(" • station names unavailable, retrying")
-        : metadataIncomplete() ? QStringLiteral(" • delay causes unavailable, retrying")
-                               : QString();
-    setStatus(QStringLiteral("%1 trains • updated %2%3")
+    m_positionsSummary = QStringLiteral("%1 trains • updated %2")
                   .arg(trains.size())
                   // Locale's own short time, not a hardcoded "HH:mm:ss" (U2-W6).
                   // Seconds go with it: this line is rewritten once per 60 s poll,
                   // so second-precision was never telling the user anything.
                   .arg(QLocale::system().toString(QDateTime::currentDateTime().time(),
-                                                  QLocale::ShortFormat),
-                       gap));
+                                                  QLocale::ShortFormat));
+    reportPositions();
+}
+
+void DigitrafficClient::reportPositions()
+{
+    if (m_positionsSummary.isEmpty())
+        return;   // a poll is outstanding or failed; its own status stands
+    // Missing name/cause metadata is a known degraded state, not a rendering
+    // bug — say so rather than leaving the user with bare codes and no clue.
+    // Name what is actually missing: the cause maps can be out while the
+    // station names are in (R3-L3).
+    const QString gap = m_stationsFetch.missing()
+        ? QStringLiteral(" • station names unavailable, retrying")
+        : m_causeFetch.missing() || m_detailedCauseFetch.missing()
+            ? QStringLiteral(" • delay causes unavailable, retrying")
+            : QString();
+    setStatus(m_positionsSummary + gap);
 }
 
 void DigitrafficClient::setStatus(const QString &status)

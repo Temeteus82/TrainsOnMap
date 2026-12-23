@@ -132,8 +132,12 @@ private:
     /// between them, capped so recovery still lands within a bounded delay.
     void retryMetadata();
     /// True while any of the three metadata endpoints is still unloaded, i.e.
-    /// names and delay causes are degraded. Reported in status().
+    /// names and delay causes are degraded.
     bool metadataIncomplete() const;
+    /// Publish the last good poll's summary as status(), naming any metadata
+    /// that failed to load. Re-run whenever a metadata fetch finishes, so the
+    /// note neither shows during the first load nor outlives a recovery.
+    void reportPositions();
     void setStatus(const QString &status);
     /// Recompute the punctuality summary from the accumulated per-train status +
     /// category maps (called at the end of handleCategories).
@@ -152,6 +156,7 @@ private:
     bool m_active = false;
     int m_pendingRequests = 0;   ///< see adjustPending()/isLoading()
     QString m_status;
+    QString m_positionsSummary;  ///< last good poll; empty while one is out or failed
     QString m_punctuality;   ///< see punctuality()
     QHash<QString, QString> m_stationNames;   ///< shortCode -> name (see stationNames())
     QHash<QString, QString> m_causeCategoryNames; ///< categoryCode -> name (see causeCategoryNames())
@@ -163,8 +168,11 @@ private:
     struct MetadataFetch {
         bool loaded = false;
         bool inFlight = false;
+        bool attempted = false;   ///< at least one reply is back, good or bad
         /// Worth issuing a request for: not already loaded, none outstanding.
         bool needsRequest() const { return !loaded && !inFlight; }
+        /// Failed so far, as opposed to still on its first load.
+        bool missing() const { return attempted && !loaded; }
     };
     MetadataFetch m_stationsFetch;
     MetadataFetch m_causeFetch;

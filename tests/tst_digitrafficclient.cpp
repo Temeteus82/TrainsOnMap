@@ -212,6 +212,54 @@ private slots:
         reply->respond(QByteArrayLiteral("<html>502</html>"));
         QCOMPARE(client.status(), QStringLiteral("Unexpected response from server"));
     }
+
+    /// Positions usually beat the metadata at startup. That is loading, not a
+    /// failure; and once a real failure recovers, the note goes at once rather
+    /// than at the next 60 s poll.
+    void statusNamesOnlyFailedMetadata()
+    {
+        fake::Manager net;
+        DigitrafficClient client(nullptr, &net);
+        const QString latest = QStringLiteral("train-locations/latest");
+        const QString names = QStringLiteral("station names unavailable");
+        const QString causes = QStringLiteral("delay causes unavailable");
+
+        client.refresh();
+        fake::Reply *reply = net.take(latest);
+        QVERIFY(reply);
+        reply->respond(QByteArrayLiteral("[]"));
+        QVERIFY(client.status().startsWith(QStringLiteral("0 trains")));
+        QVERIFY(!client.status().contains(QStringLiteral("unavailable")));
+
+        failAll(net, QString::fromLatin1(kStations));
+        QVERIFY(client.status().contains(names));
+        failAll(net, causesNeedle());
+
+        // The retry goes out with the next poll. A metadata reply landing first
+        // must not overwrite the poll's own status.
+        client.refresh();
+        const QString fetching = client.status();
+        fake::Reply *detailed = net.take(QString::fromLatin1(kDetailed));
+        QVERIFY(detailed);
+        detailed->respond(QByteArrayLiteral("[]"));
+        QCOMPARE(client.status(), fetching);
+
+        reply = net.take(latest);
+        QVERIFY(reply);
+        reply->respond(QByteArrayLiteral("[]"));
+        QVERIFY(client.status().contains(names));   // retrying, still failed
+
+        reply = net.take(QString::fromLatin1(kStations));
+        QVERIFY(reply);
+        reply->respond(stationsPayload());
+        QVERIFY(!client.status().contains(names));
+        QVERIFY(client.status().contains(causes));
+
+        reply = net.take(causesNeedle());
+        QVERIFY(reply);
+        reply->respond(QByteArrayLiteral("[]"));
+        QVERIFY(!client.status().contains(QStringLiteral("unavailable")));
+    }
 };
 
 QTEST_MAIN(TestDigitrafficClient)
