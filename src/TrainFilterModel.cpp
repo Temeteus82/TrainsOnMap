@@ -42,49 +42,39 @@ void TrainFilterModel::setSourceModel(QAbstractItemModel *sourceModel)
         sort(0, Qt::AscendingOrder);
 }
 
+template <typename T>
+void TrainFilterModel::setFilter(T &member, const T &value, void (TrainFilterModel::*changed)())
+{
+    if (member == value)
+        return;
+    // Row acceptance is all that changes, so invalidate rows only — a full reset
+    // would discard the ListView's instantiated delegates and its scroll
+    // position, which is the whole reason this is a proxy and not a rebuild.
+    // Qt wants beginFilterChange() before the parameter moves, not after.
+    beginFilterChange();
+    member = value;
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+    emit (this->*changed)();
+}
+
 void TrainFilterModel::setSearchText(const QString &text)
 {
-    if (m_searchText == text)
-        return;
-    m_searchText = text;
-    refilter();
-    emit searchTextChanged();
+    setFilter(m_searchText, text, &TrainFilterModel::searchTextChanged);
 }
 
 void TrainFilterModel::setShowCommuter(bool show)
 {
-    if (m_showCommuter == show)
-        return;
-    m_showCommuter = show;
-    refilter();
-    emit filtersChanged();
+    setFilter(m_showCommuter, show, &TrainFilterModel::filtersChanged);
 }
 
 void TrainFilterModel::setShowLongDistance(bool show)
 {
-    if (m_showLongDistance == show)
-        return;
-    m_showLongDistance = show;
-    refilter();
-    emit filtersChanged();
+    setFilter(m_showLongDistance, show, &TrainFilterModel::filtersChanged);
 }
 
 void TrainFilterModel::setShowCargo(bool show)
 {
-    if (m_showCargo == show)
-        return;
-    m_showCargo = show;
-    refilter();
-    emit filtersChanged();
-}
-
-void TrainFilterModel::refilter()
-{
-    // Row acceptance is all that changed, so invalidate rows only — a full reset
-    // would discard the ListView's instantiated delegates and its scroll
-    // position, which is the whole reason this is a proxy and not a rebuild.
-    beginFilterChange();
-    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+    setFilter(m_showCargo, show, &TrainFilterModel::filtersChanged);
 }
 
 bool TrainFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const

@@ -35,15 +35,11 @@ private:
     static void applyMetadata(TrainListModel &m)
     {
         const QString d = QStringLiteral("2026-08-27");
-        QHash<TrainKey, QString> types, cats, lines;
-        types.insert({d, 967}, QStringLiteral("IC"));
-        cats.insert({d, 967}, QStringLiteral("Long-distance"));
-        types.insert({d, 9012}, QStringLiteral("HL"));
-        cats.insert({d, 9012}, QStringLiteral("Commuter"));
-        lines.insert({d, 9012}, QStringLiteral("R"));
-        types.insert({d, 5280}, QStringLiteral("T"));
-        cats.insert({d, 5280}, QStringLiteral("Cargo"));
-        m.setTrainMetadata(types, cats, lines);
+        m.setTrainMetadata({
+            {{d, 967}, {QStringLiteral("IC"), QStringLiteral("Long-distance"), {}, {}}},
+            {{d, 9012}, {QStringLiteral("HL"), QStringLiteral("Commuter"), QStringLiteral("R"), {}}},
+            {{d, 5280}, {QStringLiteral("T"), QStringLiteral("Cargo"), {}, {}}},
+        });
     }
 
     static QStringList labelsOf(const TrainFilterModel &p)

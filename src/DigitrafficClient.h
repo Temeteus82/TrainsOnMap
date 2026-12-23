@@ -108,21 +108,31 @@ private:
     /// @param full  true for an authoritative full snapshot (accumulated maps are
     ///              reset first); false for an incremental version-delta merge.
     void handleCategories(QNetworkReply *reply, bool full);
-    /// Load station short-code -> coordinate (for the model's parked-train
-    /// station pin) and -> name (shared via stationNames()). Issued at startup
-    /// and re-issued by retryMetadata() until it succeeds; a no-op once loaded
-    /// or while a request is already in flight.
-    void fetchStations();
-    void handleStations(QNetworkReply *reply);
-    /// Load cause-category code -> name for the timetable's delay-cause line.
-    /// Same retry contract as fetchStations().
-    void fetchCauseCategories();
-    void handleCauseCategories(QNetworkReply *reply);
-    /// Load detailed-cause-category code -> name, paired with
-    /// fetchCauseCategories() to make the delay-cause line specific rather than
-    /// just the coarse top-level category. Same retry contract as fetchStations().
-    void fetchDetailedCauseCategories();
-    void handleDetailedCauseCategories(QNetworkReply *reply);
+    /// State of one one-shot metadata fetch (see retryMetadata()).
+    /// `loaded` latches on the first reply that parses; `inFlight` stops a
+    /// retry from stacking a second request on top of a slow one.
+    struct MetadataFetch {
+        bool loaded = false;
+        bool inFlight = false;
+        bool attempted = false;   ///< at least one reply is back, good or bad
+        /// Worth issuing a request for: not already loaded, none outstanding.
+        bool needsRequest() const { return !loaded && !inFlight; }
+        /// Failed so far, as opposed to still on its first load.
+        bool missing() const { return attempted && !loaded; }
+    };
+    /// Request each of the three metadata endpoints (stations, delay causes,
+    /// detailed delay causes) that is neither loaded nor already in flight.
+    /// Issued at startup and by retryMetadata().
+    void fetchMissingMetadata();
+    /// GET one of them: `endpoint` names it in the log, `apply` takes the parsed
+    /// array on success. `fetch` must be a member, since the reply updates it.
+    void fetchMetadata(MetadataFetch &fetch, const char *url, const char *endpoint,
+                       void (DigitrafficClient::*apply)(const QJsonArray &));
+    /// Short code -> coordinate (the model's parked-train station pin) and ->
+    /// name (stationNames()), plus the passenger stations' map layer.
+    void applyStations(const QJsonArray &arr);
+    void applyCauseCategories(const QJsonArray &arr);
+    void applyDetailedCauseCategories(const QJsonArray &arr);
     /// Re-issue whichever of the three metadata fetches has not yet succeeded.
     /// Called from refresh(), i.e. on the resync timer. Without it a single
     /// failure — an app launched before Wi-Fi associates, say — permanently
@@ -163,17 +173,6 @@ private:
     QHash<QString, QString> m_detailedCauseCategoryNames; ///< detailedCategoryCode -> name (see detailedCauseCategoryNames())
 
     // ---- one-shot metadata fetch state (see retryMetadata()) ---------------
-    /// `loaded` latches on the first reply that parses; `inFlight` stops a
-    /// retry from stacking a second request on top of a slow one.
-    struct MetadataFetch {
-        bool loaded = false;
-        bool inFlight = false;
-        bool attempted = false;   ///< at least one reply is back, good or bad
-        /// Worth issuing a request for: not already loaded, none outstanding.
-        bool needsRequest() const { return !loaded && !inFlight; }
-        /// Failed so far, as opposed to still on its first load.
-        bool missing() const { return attempted && !loaded; }
-    };
     MetadataFetch m_stationsFetch;
     MetadataFetch m_causeFetch;
     MetadataFetch m_detailedCauseFetch;
@@ -192,9 +191,6 @@ private:
     // Accumulated per-train state, kept in sync across deltas and pushed to the
     // model in full each cycle (the model setters replace wholesale). Keyed by
     // (departureDate, trainNumber). A full resync clears and rebuilds these.
-    QHash<TrainKey, QString> m_accTypes;
-    QHash<TrainKey, QString> m_accCategories;
-    QHash<TrainKey, QString> m_accLines;
-    QHash<TrainKey, TrainStatus> m_accStatuses;
+    QHash<TrainKey, TrainMeta> m_accMeta;
     QHash<TrainKey, TrainRoute> m_accRoutes;
 };

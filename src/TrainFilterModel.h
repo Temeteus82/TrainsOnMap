@@ -64,9 +64,11 @@ protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 
 private:
-    /// Re-run row acceptance without a full model reset (which would drop the
-    /// ListView's delegates and scroll position).
-    void refilter();
+    /// Set one filter parameter, re-run row acceptance without a full model reset
+    /// (which would drop the ListView's delegates and scroll position), and emit
+    /// `changed`. A no-op when the value is the same.
+    template <typename T>
+    void setFilter(T &member, const T &value, void (TrainFilterModel::*changed)());
 
     QString m_searchText;
     bool m_showCommuter = true;

@@ -8,6 +8,27 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## C++ review cleanups (2026-12-23)
+
+The last open items of the [2026-09-25 C++ review](docs/cpp-review-2026-09-25.md).
+No change in behaviour is intended.
+
+### ♻️ Changes
+- [x] `TrainFilterModel` calls `beginFilterChange()` before the filter changes, as
+      Qt asks, not after.
+- [x] Type, category, line and status per train live in one `TrainMeta` table
+      instead of four parallel ones, in both the client and the model.
+      `setTrainStatuses()` is folded into `setTrainMetadata()`.
+- [x] Live updates no longer announce the departure date, which can't change. The
+      `timestamp` role, which nothing read, is gone.
+- [x] `parseTrainLocation` uses the shared `parseIso`; `applyOne` looks its row up
+      once instead of three times; the three metadata fetches share one function.
+
+### ✅ Verification
+- [x] 14/14 test suites pass, and the app was checked on screen with live data.
+
+---
+
 ## Startup status no longer claims a failure (2026-12-23)
 
 ### 🐛 Bug fixes

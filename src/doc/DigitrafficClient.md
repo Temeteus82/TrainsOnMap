@@ -30,7 +30,7 @@ MQTT keeps positions fresh between cycles.
   Qt6::Network (`QNetworkAccessManager`/`QNetworkReply`/`QNetworkRequest`),
   Qt6::Qml (`QML_ELEMENT`).
 - **Project-internal dependencies:** `TrainListModel` (the model it fills, plus
-  the `TrainPosition`/`TrainKey`/`TrainStatus`/`TrainRoute` value types and the
+  the `TrainPosition`/`TrainKey`/`TrainStatus`/`TrainMeta`/`TrainRoute` value types and the
   `parseTrainLocation` helper), `TrackService` (the matcher), `RailGraph`
   (`canonicalRouteCodes`).
 
@@ -113,10 +113,11 @@ snap through it.
 ## 10. Protected Virtual Methods / Event Handlers
 
 None overridden. Private helpers do the JSON work: `handleReply` (positions),
-`handleCategories` (metadata/status/routes, with a `full` flag), `fetchStations`
-/ `handleStations` (one-shot station coordinates for the model plus the
-`stationNames()` map shared with `TrainDetailsService`; `stationNamesChanged`
-fires when it lands), and `setStatus`.
+`handleCategories` (metadata/status/routes, with a `full` flag), `fetchMetadata`
+(the shared one-shot fetch for stations and the two delay-cause tables, retried
+until it lands) with one `apply…` function per endpoint, and `setStatus`.
+`applyStations` feeds the model's station coordinates and the `stationNames()` map
+shared with `TrainDetailsService`; `stationNamesChanged` fires when it lands.
 
 ## 11. Ownership and Lifecycle
 
@@ -143,7 +144,7 @@ Registered with `QML_ELEMENT` (module `TrainsOnMap` 1.0), so QML can write
 ## 14. Inter-Class Interactions
 
 - **`TrainListModel`** (owned): receives `updateTrains` (REST snapshot merge),
-  `setTrainMetadata`, `setTrainStatuses`, `setTrainRoutes`, `setStationCoords`,
+  `setTrainMetadata`, `setTrainRoutes`, `setStationCoords`,
   and `setMatcher`.
 - **`DigitrafficMqttClient`** shares this client's `model` (set in QML via
   `model: trainClient.model`), so REST and MQTT funnel into the same rows.
