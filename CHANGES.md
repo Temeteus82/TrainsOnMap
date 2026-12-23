@@ -243,7 +243,8 @@ detail.
 
 ### 📋 Follow-ups
 - [ ] The QML fixes and the MQTT watchdog/backoff were not exercised by hand.
-- [ ] **R3-L8:** no CI yet.
+- [x] **R3-L8:** CI runs the tests on every push and pull request (see the CI
+      section above).
 
 ---
 
@@ -346,8 +347,8 @@ tuned on.
       `tm35fin::toWgs84`, zero `paaraide` mismatches.
 
 ### 📋 Not done here
-- [ ] Not embedded in the app or referenced by `CMakeLists.txt`: nothing reads it
-      until a MapLibre basemap lands (`docs/vector-basemap-exploration.md`).
+- [x] Embedded in the app since the MapLibre basemap landed; `CMakeLists.txt`
+      lists it as a resource and the rails layer reads it.
 
 ---
 
@@ -391,9 +392,10 @@ tuned on.
       for what the app actually imports. Also true on 6.11.2 from a clean build.
 - [ ] macdeployqt's `ERROR: no file at ...libpq/libiodbc/libmimerapi` lines come
       from the unused SQL driver plugins, on both 6.11.2 and 6.12. They are harmless.
-- [ ] Five pre-existing qmllint warnings (unqualified `model` in the weather and
+- [x] Five pre-existing qmllint warnings (unqualified `model` in the weather and
       station delegates, `activate` on `QQuickItem` in `TrainListPanel.qml`) are
-      the same on both versions.
+      the same on both versions. The `model` ones are fixed (Q1-L6); `activate`
+      resolves at runtime and needs no change.
 
 ---
 
@@ -448,10 +450,10 @@ tuned on.
 - [x] Type sizes and both chevrons reviewed on screen over four passes.
 - [ ] 📋 Collapsed state does not persist across launches. `Theme`'s `QSettings`
       plumbing would take it if the reset turns out to annoy.
-- [ ] 📋 **U2-W10 is now visible in practice**: with `InfoPanel` expanded on a
-      1080p window the train list is squeezed to roughly one row. The smaller
-      type buys a little back; the within-card disclosure that finding asks for
-      would free most of it.
+- [x] **U2-W10 was visible in practice**: with `InfoPanel` expanded on a
+      1080p window the train list was squeezed to roughly one row. Fixed by the
+      collapsible settings group (U2-W10) and by reserving room for the list
+      (Q1-I1).
 
 ---
 
