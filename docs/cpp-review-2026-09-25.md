@@ -18,9 +18,10 @@ Findings are ranked most severe first. Everything above the investigation target
 | CPP2-W1 | **Fixed** in #84: the position poll now uses `parseArray`, and a parse failure refreshes the rings. |
 | CPP2-W2 | **Fixed** in #85: board destinations are resolved in `rebuildBoard()` and rebuilt on `stationNamesChanged`. |
 | CPP2-W3, CPP2-W4 | **Fixed** in #86: `m_previous` and the unreachable no-grid scans are deleted. The W3 fix idea below said `tst_trainlistmodel` covered bearing. It did not, so #86 adds `bearingFollowsSuccessiveFixes`. |
-| CPP2-I1, I5, I6, I10 + `MqttCodec` test | **Fixed** in #100 (see [round 3](code-review-2026-11-13.md)). `tst_mqttcodec` covers the codec; the client's watchdog, backoff and SUBACK handling have no test. |
+| CPP2-I1, I5, I6, I10 + `MqttCodec` test | **Fixed** in #100 (see [round 3](code-review-2026-11-13.md)). `tst_mqttcodec` covers the codec and `tst_mqttclient` the client's watchdogs, backoff and SUBACK handling. |
 | CPP2-I2, I3, I4, I7, I8 | **Fixed** in #100 (see [round 3](code-review-2026-11-13.md)). |
-| Items below the target cap | Open, low priority. Rechecked against the source on 2026-12-23: only the empty namespace in `StationBoardService.cpp` is gone. |
+| Below the cap: raw service pointers, no WebSocket size cap | **Fixed** 2026-12-23: `QPointer` members, and a 4 MiB limit on incoming messages and frames. |
+| Other items below the target cap | Open, low priority. Rechecked against the source on 2026-12-23: only the empty namespace in `StationBoardService.cpp` is gone. |
 
 ---
 

@@ -8,6 +8,22 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## WebSocket size cap and guarded service links (2026-12-23)
+
+Two low-priority items from the [2026-09-25 C++ review](docs/cpp-review-2026-09-25.md).
+
+### ♻️ Changes
+- [x] Incoming MQTT WebSocket messages and frames are capped at 4 MiB. The 1 MiB
+      packet cap only applied after Qt had buffered the whole message. Over the
+      limit, the socket closes and the client reconnects with its usual backoff.
+- [x] The unowned links between services and models are `QPointer`s, so they
+      read as null if the target is destroyed first.
+
+### ✅ Verification
+- [x] New `tst_mqttclient` and `tst_traindetailsservice` cases cover both.
+
+---
+
 ## QML review (2026-12-11)
 
 See [docs/qml-review-2026-12-11.md](docs/qml-review-2026-12-11.md).

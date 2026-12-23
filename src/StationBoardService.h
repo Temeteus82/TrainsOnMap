@@ -2,16 +2,17 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QTimer>
 #include <QtQmlIntegration>
 
+#include "DigitrafficClient.h"
 #include "FleetMetadata.h"
 #include "StationBoardModel.h"
 
 class QNetworkAccessManager;
 class QNetworkReply;
-class DigitrafficClient;
 
 /// Fetches a station's departure/arrival board on demand and drives the station
 /// board panel. Clicking a station dot on the map calls show(code, name); the
@@ -77,7 +78,7 @@ private:
     QNetworkAccessManager *m_net = nullptr;
     QTimer m_refreshTimer;                    ///< periodic refresh() while selected
     StationBoardModel *m_board = nullptr;
-    DigitrafficClient *m_fleet = nullptr;
+    QPointer<DigitrafficClient> m_fleet;
     FleetMetadata m_meta;                     ///< reads `fleet`'s shared name/cause maps
     QVector<StationBoardRow> m_rows;          ///< last fetched rows, with unresolved destination/cause codes
 

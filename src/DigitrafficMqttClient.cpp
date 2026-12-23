@@ -35,6 +35,10 @@ constexpr qint64 kLivenessMs = kKeepAliveSecs * 1500;
 // Train messages are a few KB; anything near the 256 MB MQTT ceiling means the
 // stream is out of sync. Cap well below that and resync rather than buffer it.
 constexpr int kMaxPacketBytes = 1 << 20;   // 1 MiB
+// QWebSocket buffers a whole message before we see any of it, so the cap above
+// comes too late on its own. One message may carry several packets, hence the
+// headroom. Over the limit, Qt closes the socket and the reconnect takes over.
+constexpr quint64 kMaxMessageBytes = 4 * quint64(kMaxPacketBytes);
 }
 
 DigitrafficMqttClient::DigitrafficMqttClient(QObject *parent)
@@ -44,6 +48,9 @@ DigitrafficMqttClient::DigitrafficMqttClient(QObject *parent)
     , m_livenessMs(kLivenessMs)
     , m_reconnectDelayMs(kReconnectMinMs)
 {
+    m_socket->setMaxAllowedIncomingFrameSize(kMaxMessageBytes);
+    m_socket->setMaxAllowedIncomingMessageSize(kMaxMessageBytes);
+
     connect(m_socket, &QWebSocket::connected, this, &DigitrafficMqttClient::onSocketConnected);
     connect(m_socket, &QWebSocket::disconnected, this, &DigitrafficMqttClient::onSocketDisconnected);
     connect(m_socket, &QWebSocket::binaryMessageReceived, this, &DigitrafficMqttClient::onBinaryMessage);

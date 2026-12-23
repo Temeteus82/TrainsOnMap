@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DigitrafficFormat.h"
+#include "TrackService.h"
 
 #include <QAbstractListModel>
 #include <QDateTime>
@@ -8,11 +9,10 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 #include <QVariantMap>
 #include <QVector>
 #include <QtQmlIntegration>
-
-class TrackService;
 
 /// Live running status for a train, from the bulk /live-trains poll. Combined
 /// with each train's position age + speed to pick a marker status ring.
@@ -266,7 +266,7 @@ private:
     QHash<QString, QGeoCoordinate> m_stationCoords; ///< station short code -> coord
     QHash<TrainKey, TrainRoute> m_routeByKey;       ///< (date,number) -> scheduled route
 
-    const TrackService *m_matcher = nullptr;   ///< snaps/flags GPS fixes; not owned
+    QPointer<const TrackService> m_matcher;   ///< snaps/flags GPS fixes; not owned
 
     /// Resolve the status-ring state for a row from its position + cached status.
     QString ringStateFor(const Row &row) const;

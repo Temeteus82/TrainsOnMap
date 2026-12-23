@@ -2,12 +2,15 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
 #include <QtQmlIntegration>
 
 #include "CompositionModel.h"
 #include "DelayPredictor.h"
+#include "DigitrafficClient.h"
+#include "DigitrafficMqttClient.h"
 #include "FleetMetadata.h"
 #include "RailGraph.h"
 #include "TimetableModel.h"
@@ -15,8 +18,6 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 class QJsonObject;
-class DigitrafficClient;
-class DigitrafficMqttClient;
 
 /// Fetches a single train's timetable on demand and resolves station codes to
 /// names (shared from DigitrafficClient's one-shot /metadata/stations fetch via
@@ -136,8 +137,8 @@ private:
     QNetworkAccessManager *m_net = nullptr;
     TimetableModel *m_model = nullptr;
     CompositionModel *m_composition = nullptr;
-    DigitrafficMqttClient *m_stream = nullptr;
-    DigitrafficClient *m_fleet = nullptr;
+    QPointer<DigitrafficMqttClient> m_stream;
+    QPointer<DigitrafficClient> m_fleet;
 
     DelayPredictor m_predictor;               ///< unavailable without aGrUM or a model
     QString m_trainCategory;                  ///< of the selected run, for the forecast
