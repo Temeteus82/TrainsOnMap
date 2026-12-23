@@ -8,6 +8,16 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Startup status no longer claims a failure (2026-12-23)
+
+### 🐛 Bug fixes
+- [x] The sidebar said "station names unavailable, retrying" for up to a minute
+      after a normal start, because the first train positions arrive before the
+      station names. It now appears only after a fetch has failed, and clears as
+      soon as a retry lands.
+
+---
+
 ## WebSocket size cap and guarded service links (2026-12-23)
 
 Two low-priority items from the [2026-09-25 C++ review](docs/cpp-review-2026-09-25.md).
