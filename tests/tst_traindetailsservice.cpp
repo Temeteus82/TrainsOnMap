@@ -318,6 +318,30 @@ private slots:
         emit mqtt.trainMessage(stream(2));
         QCOMPARE(spy.count(), 1);
     }
+
+    /// `stream` and `fleet` are not owned: destroying them first must leave
+    /// null links, not dangling ones.
+    void survivesItsStreamAndFleet()
+    {
+        fake::Manager net;
+        TrainDetailsService svc(nullptr, &net);
+        auto *stream = new DigitrafficMqttClient;
+        auto *fleet = new DigitrafficClient;
+        svc.setStream(stream);
+        svc.setFleet(fleet);
+        delete stream;
+        delete fleet;
+        QCOMPARE(svc.stream(), nullptr);
+        QCOMPARE(svc.fleet(), nullptr);
+
+        svc.show(1, QString::fromLatin1(kDate));
+        fake::Reply *reply = net.take(QStringLiteral("/trains/2026-09-03/1"));
+        QVERIFY(reply);
+        reply->respond(trainsPayload(1, QStringLiteral("IC"), {"HKI", "TPE"}));
+        svc.clear();
+        svc.setStream(nullptr);
+        svc.setFleet(nullptr);
+    }
 };
 
 QTEST_MAIN(TestTrainDetailsService)

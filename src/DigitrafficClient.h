@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 #include <QtQmlIntegration>
 
@@ -146,7 +147,7 @@ private:
     QNetworkAccessManager *m_net = nullptr;
     TrainListModel *m_model = nullptr;
     StationListModel *m_stations = nullptr;
-    TrackService *m_matcher = nullptr;
+    QPointer<TrackService> m_matcher;
     QTimer m_timer;
     bool m_active = false;
     int m_pendingRequests = 0;   ///< see adjustPending()/isLoading()

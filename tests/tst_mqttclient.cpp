@@ -210,6 +210,49 @@ private slots:
         client.setActive(false);
         QCOMPARE(client.m_reconnectDelayMs, kReconnectMinMs);
     }
+
+    /// The payload is valid PINGRESPs, so only the WebSocket cap can object.
+    void oversizedMessageDrops_data()
+    {
+        QTest::addColumn<int>("bytes");
+        QTest::addColumn<bool>("singleFrame");
+        QTest::addColumn<bool>("dropped");
+        QTest::newRow("under the cap") << (2 << 20) << false << false;
+        QTest::newRow("message over the cap") << (5 << 20) << false << true;
+        QTest::newRow("frame over the cap") << (5 << 20) << true << true;
+    }
+    void oversizedMessageDrops()
+    {
+        QFETCH(int, bytes);
+        QFETCH(bool, singleFrame);
+        QFETCH(bool, dropped);
+        FakeBroker broker;
+        DigitrafficMqttClient client;
+        goLive(client, broker);
+        if (QTest::currentTestFailed())
+            return;   // a failed check in a helper only returns from the helper
+        client.m_reconnectDelayMs = 50;
+
+        if (singleFrame)
+            broker.peer->setOutgoingFrameSize(quint64(bytes));
+        broker.peer->sendBinaryMessage(QByteArray("\xD0\x00", 2).repeated(bytes / 2));
+        if (dropped) {
+            QTRY_COMPARE(broker.connections, 2);   // dropped, and it came back
+        } else {
+            QTest::qWait(300);
+            QCOMPARE(broker.disconnects, 0);
+            QVERIFY(client.isConnected());
+        }
+    }
+
+    void survivesItsModel()
+    {
+        DigitrafficMqttClient client;
+        auto *model = new TrainListModel;
+        client.setModel(model);
+        delete model;
+        QCOMPARE(client.model(), nullptr);
+    }
 };
 
 QTEST_MAIN(TestMqttClient)

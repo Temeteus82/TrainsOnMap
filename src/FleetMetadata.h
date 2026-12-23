@@ -4,6 +4,7 @@
 #include "DigitrafficFormat.h"
 
 #include <QHash>
+#include <QPointer>
 #include <QString>
 
 /// Read-through view of the three metadata maps DigitrafficClient loads once per
@@ -57,5 +58,5 @@ private:
         return m_fleet ? m_fleet->stationNames() : none;
     }
 
-    const DigitrafficClient *m_fleet = nullptr;   ///< not owned
+    QPointer<const DigitrafficClient> m_fleet;   ///< not owned
 };

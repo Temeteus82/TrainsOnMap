@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QElapsedTimer>
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 #include <QUrl>
 #include <QtQmlIntegration>
@@ -88,7 +89,7 @@ private:
     QWebSocket *m_socket = nullptr;
     QUrl m_brokerUrl;
     qint64 m_livenessMs;       ///< silence after which the link counts as half-open (CPP2-I5)
-    TrainListModel *m_model = nullptr;
+    QPointer<TrainListModel> m_model;   ///< not owned
     QTimer m_pingTimer;        ///< MQTT keep-alive
     QTimer m_reconnectTimer;   ///< retry after a drop while active
     QTimer m_handshakeTimer;   ///< open() to CONNACK deadline (CPP2-I5)
