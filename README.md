@@ -220,6 +220,7 @@ git clone --depth 1 --branch 3.4.0 https://gitlab.com/agrumery/aGrUM.git ~/opt/s
 cmake -S ~/opt/src/aGrUM -B ~/opt/src/aGrUM/build-static -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_SHARED_LIBS=OFF -DBUILD_BASE=ON -DBUILD_BN=ON -DUSE_OPENMP=OFF -DGUM_THREADS=stl \
       -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=$HOME/opt/agrum
+# On macOS also pass -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4, to match the app.
 cmake --build ~/opt/src/aGrUM/build-static && cmake --install ~/opt/src/aGrUM/build-static
 ```
 
