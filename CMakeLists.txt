@@ -1,8 +1,13 @@
 # 3.22 for the tests' ENVIRONMENT_MODIFICATION property (see the Tests section).
 cmake_minimum_required(VERSION 3.22)
 
+# Oldest macOS the app runs on: the Qt 6.12 kit's own minimum. Without this the
+# binary only opens on the build machine's macOS or later. Must precede
+# project(); ignored on other platforms.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum macOS version")
+
 project(TrainsOnMap
-    VERSION 0.1.1
+    VERSION 0.2.0
     DESCRIPTION "Live Finnish train positions and track geometry on a Qt6 map"
     LANGUAGES CXX)
 
@@ -243,6 +248,14 @@ set_target_properties(TrainsOnMap PROPERTIES
 # Registers the MapLibre QML import path for tooling and, on macOS, copies the
 # maplibre geoservices plugin into the .app. Needs RUNTIME_OUTPUT_DIRECTORY set.
 qmaplibre_location_setup_plugins(TrainsOnMap)
+if(APPLE)
+    # That copy happens at configure time and overwrites the deployed, signed
+    # plugin. Relink after every configure so the POST_BUILD deploy steps below
+    # run again; otherwise the bundle's signature stays broken.
+    file(TOUCH "${CMAKE_BINARY_DIR}/configured.stamp")
+    set_property(TARGET TrainsOnMap APPEND PROPERTY
+        LINK_DEPENDS "${CMAKE_BINARY_DIR}/configured.stamp")
+endif()
 get_filename_component(_qmaplibre_prefix "${QMapLibre_DIR}/../../.." ABSOLUTE)
 if(NOT WIN32 AND NOT APPLE)
     # Linux runs straight from the build tree (no deploy step), so point the app
@@ -385,9 +398,12 @@ if(APPLE)
     # macdeployqt has run first. Not part of ALL — invoke it explicitly.
     set(TRAINSONMAP_DMG "${CMAKE_BINARY_DIR}/bin/TrainsOnMap-${PROJECT_VERSION}.dmg")
     add_custom_target(dmg
+        COMMAND codesign --verify --deep --strict "$<TARGET_BUNDLE_DIR:TrainsOnMap>"
         COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_BINARY_DIR}/dmg-staging"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/dmg-staging"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        # ditto, not `cmake -E copy_directory`: that follows symlinks, which
+        # breaks the frameworks' signatures and doubles the bundle size.
+        COMMAND ditto
                 "$<TARGET_BUNDLE_DIR:TrainsOnMap>"
                 "${CMAKE_BINARY_DIR}/dmg-staging/TrainsOnMap.app"
         COMMAND ${CMAKE_COMMAND} -E create_symlink /Applications
@@ -396,6 +412,9 @@ if(APPLE)
         COMMAND hdiutil create -volname "TrainsOnMap"
                 -srcfolder "${CMAKE_BINARY_DIR}/dmg-staging"
                 -ov -format UDZO "${TRAINSONMAP_DMG}"
+        # Its /Applications link would send qmlimportscanner, which scans the
+        # source tree on every configure, through every installed app.
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_BINARY_DIR}/dmg-staging"
         DEPENDS TrainsOnMap
         COMMENT "Packaging ${TRAINSONMAP_DMG}"
         VERBATIM)

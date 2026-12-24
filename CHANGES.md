@@ -8,6 +8,44 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## v0.2.0 release (2026-12-24)
+
+First release since v0.1.0 (v0.1.1 was tagged but never published) and the
+first with a macOS download.
+
+### ♻️ Changes
+- [x] `project(VERSION)` 0.1.1 → 0.2.0.
+
+### 🐛 Bug fixes
+- [x] The macOS app only opened on the build machine's macOS version or later,
+      because no deployment target was set. It is now 14.4, the Qt 6.12 kit's own
+      minimum. An existing build directory keeps its old cached value: configure
+      it with `--fresh` or pass `-DCMAKE_OSX_DEPLOYMENT_TARGET=14.4` once.
+- [x] The `dmg` target copied the app with `cmake -E copy_directory`, which
+      follows symlinks. That broke the frameworks' signatures and grew the app
+      from 288 to 678 MB. It now uses `ditto`; the image went from 297 to 130 MB.
+- [x] Reconfiguring an already built tree broke the app's signature: QMapLibre
+      copies its undeployed plugin into the bundle at configure time, and the
+      deploy steps only ran on a relink. Every configure now relinks on macOS,
+      and `dmg` stops if the app fails `codesign --verify`.
+- [x] `dmg` left its staging folder behind, with a link to `/Applications` that
+      Qt's import scanner followed on the next configure, taking about 30 s for
+      each test target. The folder is now removed after packaging.
+
+### ✅ Verification
+- [x] Release build with Apple Clang and an aGrUM built for 14.4: 15/15 tests
+      pass, every bundled binary needs macOS 14.4 or older, and
+      `codesign --verify --deep --strict` passes on the app inside the mounted
+      image, also after a reconfigure.
+- [x] Run from the mounted image on macOS 27.3: basemap, rails and live trains
+      draw, and the delay model loads.
+
+### 📋 Follow-ups
+- [ ] Not run on macOS 14, 15 or 26; only the build settings say it works there.
+- [ ] The macOS app is ad-hoc signed and not notarized (needs a Developer ID).
+
+---
+
 ## C++ review cleanups (2026-12-23)
 
 The last open items of the [2026-09-25 C++ review](docs/cpp-review-2026-09-25.md).
