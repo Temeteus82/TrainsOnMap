@@ -7,15 +7,10 @@ import QtQuick.Layouts
 import TrainsOnMap
 
 /// Departure/arrival board for a clicked station. Bound to a StationBoardService.
-Rectangle {
+Card {
     id: root
 
     required property StationBoardService service
-
-    color: Theme.cardBg
-    border.color: Theme.hairline
-    border.width: 1
-    radius: 8
 
     // U2-O4: a panel fading in on the right is a silent event for a screen-reader
     // user, and Qt Quick has no live-region equivalent to announce it. Focus
@@ -37,7 +32,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
+        anchors.margins: root.padding
         spacing: 8
 
         // ---- Header ------------------------------------------------------
@@ -60,39 +55,10 @@ Rectangle {
                     font.pointSize: TypeScale.caption
                 }
             }
-            // Close button — keyboard-focusable (matches the detail panel).
-            Rectangle {
-                id: closeBtn
-                Layout.preferredWidth: 32
-                Layout.preferredHeight: 32
-                radius: 6
-                color: closeHover.hovered ? Theme.subtleHover : "transparent"
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Close")
-                AppIcon {
-                    anchors.centerIn: parent
-                    name: "close"
-                    color: Theme.textMuted
-                    size: TypeScale.iconSm
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 6
-                    color: "transparent"
-                    border.color: Theme.focusRing
-                    border.width: 2
-                    visible: closeBtn.activeFocus
-                }
-                HoverHandler { id: closeHover }
-                TapHandler { onTapped: root.service.clear() }
-                Keys.onPressed: (event) => {
-                    if (event.key === Qt.Key_Space || event.key === Qt.Key_Return
-                            || event.key === Qt.Key_Enter) {
-                        root.service.clear()
-                        event.accepted = true
-                    }
-                }
+            IconButton {
+                iconName: "close"
+                text: qsTr("Close")
+                onClicked: root.service.clear()
             }
         }
 
@@ -121,18 +87,7 @@ Rectangle {
             clip: true
             model: root.service.board
             spacing: 0
-            ScrollBar.vertical: ScrollBar {
-                id: vbar
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: width / 2
-                    color: Theme.textMuted
-                    opacity: vbar.pressed ? 0.75 : (vbar.hovered ? 0.55 : 0.35)
-                    // U2-O5: gated like every other animation in the app.
-                    Behavior on opacity { enabled: !Theme.reducedMotion
-                        NumberAnimation { duration: 120 } }
-                }
-            }
+            ScrollBar.vertical: ThinScrollBar { id: vbar }
 
             delegate: Item {
                 id: boardRow

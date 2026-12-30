@@ -20,6 +20,14 @@ ApplicationWindow {
     title: qsTr("Trains on Map — Finland (Digitraffic)")
     color: Theme.windowBg
 
+    // Stock controls (tooltips, spinners, text selection) paint from the palette,
+    // which follows the system scheme rather than the app's Light/Dark choice.
+    palette.toolTipBase: Theme.cardBg
+    palette.toolTipText: Theme.textStrong
+    palette.dark: Theme.textMuted
+    palette.highlight: Theme.accent
+    palette.highlightedText: Theme.accentText
+
     // Tier-2 diagnostics for the selected train: { rawLat, rawLon, snapLat,
     // snapLon, offset, tunniste, onRoute }. Polled (the model exposes it via an
     // invokable, not a notifying role) while a train is selected, and drives the
@@ -438,19 +446,15 @@ ApplicationWindow {
     // sidebar card. "Graceful Failure" wants the fallback stated where the user is
     // actually looking. The body reuses the client's own status string rather than
     // inventing a second error vocabulary that could disagree with the sidebar.
-    Rectangle {
+    Card {
         id: emptyState
         // Only once a fetch has settled: `loading` covers the first poll, so this
         // never flashes over a map that is simply still filling.
         visible: trainClient.model.count === 0 && !trainClient.loading
         anchors.centerIn: parent
         width: Math.min(320, parent.width - 24)
-        implicitHeight: emptyStateText.implicitHeight + 32
+        implicitHeight: emptyStateText.implicitHeight + 2 * padding
         height: implicitHeight
-        radius: 12
-        color: Theme.cardBg
-        border.color: Theme.hairline
-        border.width: 1
 
         Accessible.role: Accessible.AlertMessage
         Accessible.name: emptyStateTitle.text
@@ -461,7 +465,7 @@ ApplicationWindow {
         Column {
             id: emptyStateText
             anchors.centerIn: parent
-            width: parent.width - 32
+            width: parent.width - 2 * emptyState.padding
             spacing: 6
 
             Label {
@@ -527,8 +531,8 @@ ApplicationWindow {
         punctuality: trainClient.punctuality
         statusText: trackService.status.length > 0 ? trackService.status : trainClient.status
         mapZoom: map.zoomLevel
-        // The list card below, its 10 px gap and the 12 px window margin.
-        bottomReserve: trainListPanel.minimumHeight + 10 + 12
+        // The list card below, its 12 px gap and the 12 px window margin.
+        bottomReserve: trainListPanel.minimumHeight + 12 + 12
 
         onRefreshRequested: trainClient.refresh()
     }
@@ -549,7 +553,7 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.top: panel.bottom
         anchors.leftMargin: 12
-        anchors.topMargin: 10
+        anchors.topMargin: 12
         // No bottom anchor. Binding one to `undefined` does *not* clear it — the
         // card stayed full height — so the height is explicit instead: its own
         // header when collapsed, otherwise down to 12 px off the window bottom.
@@ -583,6 +587,8 @@ ApplicationWindow {
         onActiveChanged: if (active) everShown = true
         opacity: trainDetails.hasSelection ? 1 : 0
         visible: opacity > 0
+        // Slides in as it fades; follows `opacity`, so reduced motion covers both.
+        transform: Translate { x: (1 - detailPanelLoader.opacity) * 24 }
         // U2-W4: focus enters the panel when it opens, so Tab reaches its close
         // button instead of restarting at the top of the window — and goes back
         // to the train list when it closes, rather than nowhere. Not on a swap
@@ -620,6 +626,8 @@ ApplicationWindow {
         onActiveChanged: if (active) everShown = true
         opacity: stationBoard.hasSelection ? 1 : 0
         visible: opacity > 0
+        // Slides in as it fades; follows `opacity`, so reduced motion covers both.
+        transform: Translate { x: (1 - stationBoardLoader.opacity) * 24 }
         // U2-W4: same focus entry/return as the detail panel above.
         onVisibleChanged: {
             if (!visible && trainDetails.hasSelection)
@@ -632,7 +640,7 @@ ApplicationWindow {
             enabled: !Theme.reducedMotion
             NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
-        width: 320
+        width: 340
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom

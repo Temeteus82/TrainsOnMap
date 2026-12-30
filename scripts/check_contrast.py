@@ -107,6 +107,12 @@ def main():
 
         for name in CARD_TEXT_TOKENS:
             check(f"{theme} {name} as text on card", ratio(tokens[name][theme][:3], card), 4.5)
+        # The LIVE / OFFLINE pill fills with `subtleHover` (InfoPanel.qml).
+        for name in ("liveOnText", "textMuted"):
+            check(f"{theme} {name} as text on subtleHover",
+                  ratio(tokens[name][theme][:3], tokens["subtleHover"][theme][:3]), 4.5)
+        check(f"{theme} liveOff dot on subtleHover",
+              ratio(tokens["liveOff"][theme][:3], tokens["subtleHover"][theme][:3]), 3.0)
         for name in CARD_GRAPHIC_TOKENS:
             check(f"{theme} {name} as graphic on card", ratio(tokens[name][theme][:3], card), 3.0)
 

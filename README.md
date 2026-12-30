@@ -87,7 +87,10 @@ main.cpp                    Bootstraps the QML engine, loads TrainsOnMap/Main.qm
     ├─ TrainListPanel.qml   Searchable, keyboard-operable list of the live fleet
     ├─ TrainDetailPanel.qml Slide-in timetable for the selected train
     ├─ StationBoardPanel.qml Departure board for a clicked station
-    ├─ ToggleRow.qml        Shared labelled checkbox, focusable with a focus ring
+    ├─ Card.qml             Shared panel surface: radius, border, padding, shadow
+    ├─ IconButton.qml       Shared icon-only button with tooltip and focus ring
+    ├─ ThinScrollBar.qml    Shared themed scrollbar
+    ├─ ToggleRow.qml        Shared labelled switch, focusable with a focus ring
     ├─ Theme.qml            Singleton: light/dark/auto palette (incl. the train
     │                       marker palette + its dark branch) + map basemap style
     ├─ TypeScale.qml        Singleton: modular type scale (caption/body/subhead/title)

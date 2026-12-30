@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import TrainsOnMap
 
 /// Floating status/control card overlaid on the map.
-Rectangle {
+Card {
     id: root
 
     property string statusText: ""
@@ -63,35 +63,20 @@ Rectangle {
     /// the part worth watching.
     property bool settingsCollapsed: true
 
-    radius: 12
-    color: Theme.cardBg
-    border.color: Theme.hairline
-    border.width: 1
     implicitWidth: 268
     // Collapsing drops the Flickable out of `shell` entirely (layouts skip
     // invisible items), so the header height is all that's left — no separate
     // collapsed-height branch needed here.
-    implicitHeight: shell.implicitHeight + 32
+    implicitHeight: shell.implicitHeight + 2 * padding
     // Don't run off the bottom on a short window: cap to the space between the
     // top margin (y) and the reserve, and let the content scroll (flick) when it
     // doesn't fit.
     height: parent ? Math.min(implicitHeight, parent.height - y - bottomReserve) : implicitHeight
 
-    // Soft drop shadow for a floating-card feel (drawn behind the card).
-    Rectangle {
-        z: -1
-        anchors.fill: parent
-        anchors.topMargin: 2
-        anchors.leftMargin: 1
-        anchors.rightMargin: -1
-        radius: root.radius
-        color: Theme.shadow
-    }
-
     ColumnLayout {
         id: shell
         anchors.fill: parent
-        anchors.margins: 16
+        anchors.margins: root.padding
         spacing: 12
 
         // ---- Header (always visible; carries the collapse control) ---------
@@ -124,16 +109,26 @@ Rectangle {
                     color: Theme.textStrong
                 }
                 Label {
-                    text: qsTr("Finland · Digitraffic")
+                    Layout.fillWidth: true
+                    // Doherty Threshold: a network round-trip can take well over
+                    // 400 ms, so say so while the refresh button is dimmed.
+                    text: root.refreshing ? qsTr("Refreshing…") : qsTr("Finland · Digitraffic")
                     font.pointSize: TypeScale.caption
                     color: Theme.textMuted
                 }
             }
 
+            IconButton {
+                iconName: "refresh"
+                text: qsTr("Refresh")
+                enabled: !root.refreshing
+                onClicked: root.refreshRequested()
+            }
             CollapseButton {
+                Layout.leftMargin: -8   // the two buttons read as one group
                 collapsed: root.collapsed
                 label: qsTr("controls")
-                onToggled: root.collapsed = !root.collapsed
+                onClicked: root.collapsed = !root.collapsed
             }
         }
 
@@ -141,6 +136,9 @@ Rectangle {
         id: flick
         Layout.fillWidth: true
         Layout.fillHeight: true
+        // Room inside the clip for the rows' hover fill and focus ring; the
+        // content is shifted back by the same amount.
+        Layout.leftMargin: -8
         // Carries the natural height so the card sizes to its content when there
         // is room; `fillHeight` lets it shrink and scroll when there isn't.
         Layout.preferredHeight: layout.implicitHeight
@@ -150,18 +148,7 @@ Rectangle {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         // Only scrolls when the card is height-capped on a short window.
-        ScrollBar.vertical: ScrollBar {
-            id: vbar
-            contentItem: Rectangle {
-                implicitWidth: 5
-                radius: width / 2
-                color: Theme.textMuted
-                opacity: vbar.pressed ? 0.7 : (vbar.hovered ? 0.5 : 0.3)
-                // U2-O5: gated like every other animation in the app.
-                Behavior on opacity { enabled: !Theme.reducedMotion
-                    NumberAnimation { duration: 120 } }
-            }
-        }
+        ScrollBar.vertical: ThinScrollBar {}
 
         // U2-W3: Tab walks the whole column even when the card is height-capped
         // and scrolling, so focus could land on an off-screen row with no visible
@@ -187,7 +174,8 @@ Rectangle {
         id: layout
         // Leave a gutter for the vertical ScrollBar so its thumb doesn't sit on
         // top of edge-to-edge content (fillWidth rows, wrapped attribution text).
-        width: flick.width - 12
+        x: 8
+        width: flick.width - x - 12
         spacing: 12
 
         // ---- Live status ---------------------------------------------------
@@ -195,49 +183,67 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            Rectangle {
-                id: liveDot
-                Layout.preferredWidth: 10
-                Layout.preferredHeight: 10
-                radius: 5
-                color: root.streamConnected ? Theme.liveOn : Theme.liveOff
-
-                // W3: the pulse is non-essential motion — skip it when the user
-                // has opted into reduced motion (and keep the dot fully opaque).
-                SequentialAnimation on opacity {
-                    id: livePulse
-                    running: root.streamConnected && !Theme.reducedMotion
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutQuad }
-                    NumberAnimation { to: 1.0;  duration: 900; easing.type: Easing.InOutQuad }
-                }
-                Binding {
-                    target: liveDot; property: "opacity"; value: 1.0
-                    when: !livePulse.running
-                }
-            }
-
+            // The headline figure.
             Label {
                 Layout.fillWidth: true
                 text: qsTr("%1 live trains").arg(root.trainCount)
-                font.pointSize: TypeScale.body
+                font.pointSize: TypeScale.title
                 font.bold: true
                 color: Theme.textStrong
+                wrapMode: Text.Wrap
             }
 
-            Label {
-                text: root.streamConnected ? qsTr("LIVE") : root.streamStatus
-                font.pointSize: TypeScale.caption
-                font.bold: true
-                color: root.streamConnected ? Theme.liveOnText : Theme.textMuted
+            Rectangle {
+                Layout.preferredWidth: liveRow.implicitWidth + 16
+                Layout.preferredHeight: liveRow.implicitHeight + 6
+                radius: height / 2
+                color: Theme.subtleHover
+
+                Row {
+                    id: liveRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Rectangle {
+                        id: liveDot
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: root.streamConnected ? Theme.liveOnText : Theme.liveOff
+
+                        // W3: the pulse is non-essential motion — skip it when the user
+                        // has opted into reduced motion (and keep the dot fully opaque).
+                        SequentialAnimation on opacity {
+                            id: livePulse
+                            running: root.streamConnected && !Theme.reducedMotion
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutQuad }
+                            NumberAnimation { to: 1.0;  duration: 900; easing.type: Easing.InOutQuad }
+                        }
+                        Binding {
+                            target: liveDot; property: "opacity"; value: 1.0
+                            when: !livePulse.running
+                        }
+                    }
+                    Label {
+                        text: root.streamConnected ? qsTr("LIVE") : qsTr("OFFLINE")
+                        font.pointSize: TypeScale.caption
+                        font.bold: true
+                        color: root.streamConnected ? Theme.liveOnText : Theme.textMuted
+                    }
+                }
             }
         }
 
+        // Why the stream is down; too long for the pill (socket errors).
         Label {
             Layout.fillWidth: true
-            text: qsTr("%1 track segments").arg(root.trackCount)
-            font.pointSize: TypeScale.body
+            visible: !root.streamConnected && text.length > 0
+            text: root.streamStatus
+            font.pointSize: TypeScale.caption
             color: Theme.textMuted
+            wrapMode: Text.Wrap
         }
 
         // Live on-time summary (per broad category), aggregated from the fleet's
@@ -255,46 +261,9 @@ Rectangle {
             Layout.fillWidth: true
             text: root.statusText
             color: Theme.textMuted
-            font.pointSize: TypeScale.body
+            font.pointSize: TypeScale.caption
             wrapMode: Text.WordWrap
             visible: text.length > 0
-        }
-
-        // ---- Actions -------------------------------------------------------
-        Button {
-            id: refreshBtn
-            Layout.fillWidth: true
-            focusPolicy: Qt.StrongFocus
-            // Doherty Threshold: a network round-trip can take well over 400 ms,
-            // so say so instead of leaving the button looking inert.
-            enabled: !root.refreshing
-            text: root.refreshing ? qsTr("Refreshing…") : qsTr("Refresh")
-            onClicked: root.refreshRequested()
-            contentItem: Label {
-                text: refreshBtn.text
-                font.pointSize: TypeScale.body
-                font.bold: true
-                color: Theme.accentText
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            background: Rectangle {
-                radius: 8
-                implicitHeight: 44   // W-guide: 44 px desktop touch target (was 32)
-                color: refreshBtn.down ? Qt.darker(Theme.accent, 1.15)
-                                       : (refreshBtn.hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
-
-                // Keyboard focus ring (sits in the card margin around the button).
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: -4
-                    radius: 12
-                    color: "transparent"
-                    border.color: Theme.focusRing
-                    border.width: 2
-                    visible: refreshBtn.visualFocus
-                }
-            }
         }
 
         // U2-W9: at the opening zoom the map is a scatter of anonymous dots —
@@ -321,20 +290,25 @@ Rectangle {
             color: Theme.textMuted
         }
 
-        ToggleRow {
-            label: qsTr("Commuter")
-            checked: root.showCommuter
-            onToggled: root.showCommuter = !root.showCommuter
-        }
-        ToggleRow {
-            label: qsTr("Long-distance")
-            checked: root.showLongDistance
-            onToggled: root.showLongDistance = !root.showLongDistance
-        }
-        ToggleRow {
-            label: qsTr("Cargo")
-            checked: root.showCargo
-            onToggled: root.showCargo = !root.showCargo
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            ToggleRow {
+                label: qsTr("Commuter")
+                checked: root.showCommuter
+                onToggled: root.showCommuter = !root.showCommuter
+            }
+            ToggleRow {
+                label: qsTr("Long-distance")
+                checked: root.showLongDistance
+                onToggled: root.showLongDistance = !root.showLongDistance
+            }
+            ToggleRow {
+                label: qsTr("Cargo")
+                checked: root.showCargo
+                onToggled: root.showCargo = !root.showCargo
+            }
         }
 
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.hairline }
@@ -354,7 +328,7 @@ Rectangle {
             CollapseButton {
                 collapsed: root.settingsCollapsed
                 label: qsTr("legend and settings")
-                onToggled: root.settingsCollapsed = !root.settingsCollapsed
+                onClicked: root.settingsCollapsed = !root.settingsCollapsed
             }
         }
 
@@ -393,6 +367,13 @@ Rectangle {
                                 radius: 1.5; color: Theme.railSidingColor }
                     Label { text: qsTr("Siding"); font.pointSize: TypeScale.caption; color: Theme.textMuted }
                 }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("%1 track segments").arg(root.trackCount)
+                font.pointSize: TypeScale.caption
+                color: Theme.textMuted
             }
 
             ToggleRow {
@@ -483,7 +464,8 @@ Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 1
                                 radius: 6
-                                color: seg.active ? Theme.accent : "transparent"
+                                color: seg.active ? Theme.accent
+                                     : (segHover.hovered ? Theme.subtlePress : "transparent")
                             }
                             // Keyboard focus ring.
                             Rectangle {
@@ -501,6 +483,7 @@ Rectangle {
                                 font.bold: seg.active
                                 color: seg.active ? Theme.accentText : Theme.textMuted
                             }
+                            HoverHandler { id: segHover }
                             TapHandler { onTapped: Theme.mode = seg.mode }
                         }
                     }

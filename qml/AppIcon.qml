@@ -7,7 +7,7 @@ import QtQuick
 Canvas {
     id: root
 
-    property string name: "train"       // "train" | "close" | "check" | "chevron"
+    property string name: "train"       // "train" | "close" | "refresh" | "chevron"
     property color color: "black"
     property real size: 16
 
@@ -41,11 +41,15 @@ Canvas {
             ctx.lineTo(12 * s, 15 * s)
             ctx.lineTo(17 * s, 10 * s)
             ctx.stroke()
-        } else if (name === "check") {
+        } else if (name === "refresh") {
+            // Clockwise arc ending in an arrowhead at the upper right.
             ctx.beginPath()
-            ctx.moveTo(5 * s, 13 * s)
-            ctx.lineTo(10 * s, 18 * s)
-            ctx.lineTo(19 * s, 6 * s)
+            ctx.arc(12 * s, 12 * s, 7 * s, 0.1 * Math.PI, 1.8 * Math.PI)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(18.5 * s, 3.5 * s)
+            ctx.lineTo(18.5 * s, 8.5 * s)
+            ctx.lineTo(13.5 * s, 8.5 * s)
             ctx.stroke()
         } else {                         // "train" — side line-art locomotive
             // body
