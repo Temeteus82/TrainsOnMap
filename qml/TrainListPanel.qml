@@ -17,7 +17,7 @@ import TrainsOnMap
 ///
 /// Tab reaches the search field, then the list; arrows move the current row,
 /// Enter/Space opens it. The row set and ordering come from TrainFilterModel.
-Rectangle {
+Card {
     id: root
 
     /// A TrainFilterModel wrapping TrainListModel.
@@ -34,19 +34,15 @@ Rectangle {
 
     implicitWidth: 268
     // Only consulted while collapsed — expanded, Main.qml sets the height.
-    implicitHeight: header.implicitHeight + 24
+    implicitHeight: header.implicitHeight + 2 * padding
     /// The least this card is useful at: its header when collapsed, otherwise
     /// also the search field and two rows. Main.qml keeps InfoPanel off it.
     readonly property real minimumHeight:
         collapsed ? implicitHeight : implicitHeight + search.implicitHeight + 2 * 8 + 2 * 40
-    color: Theme.cardBg
-    border.color: Theme.hairline
-    border.width: 1
-    radius: 12
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: root.padding
         spacing: 8
 
         RowLayout {
@@ -68,7 +64,7 @@ Rectangle {
             CollapseButton {
                 collapsed: root.collapsed
                 label: qsTr("train list")
-                onToggled: root.collapsed = !root.collapsed
+                onClicked: root.collapsed = !root.collapsed
             }
         }
 
@@ -85,7 +81,7 @@ Rectangle {
             Accessible.role: Accessible.EditableText
             Accessible.name: qsTr("Find a train")
             background: Rectangle {
-                radius: 6
+                radius: 8
                 color: Theme.subtleHover
                 border.color: search.activeFocus ? Theme.focusRing : Theme.controlOutline
                 border.width: search.activeFocus ? 2 : 1
@@ -120,17 +116,7 @@ Rectangle {
             Accessible.role: Accessible.List
             Accessible.name: qsTr("Live trains")
 
-            ScrollBar.vertical: ScrollBar {
-                id: vbar
-                contentItem: Rectangle {
-                    implicitWidth: 5
-                    radius: width / 2
-                    color: Theme.textMuted
-                    opacity: vbar.pressed ? 0.7 : (vbar.hovered ? 0.5 : 0.3)
-                    Behavior on opacity { enabled: !Theme.reducedMotion
-                        NumberAnimation { duration: 120 } }
-                }
-            }
+            ScrollBar.vertical: ThinScrollBar {}
 
             // A pruned or filtered-out current row would otherwise hand the
             // highlight (and Enter) to its neighbour, a train nobody picked.
@@ -166,12 +152,15 @@ Rectangle {
                 }
 
                 readonly property bool current: row.ListView.isCurrentItem
+                readonly property bool hasLine: !!row.model.commuterLine
+                // What the train's map marker shows (TrainMarker.labelFor).
+                readonly property string badgeText:
+                    row.hasLine ? row.model.commuterLine
+                                : (row.model.trainType ? row.model.trainType + " " : "")
+                                  + row.model.trainNumber
                 readonly property string label:
-                    row.model.commuterLine && row.model.commuterLine.length > 0
-                        ? row.model.commuterLine + " " + row.model.trainNumber
-                        : (row.model.trainType && row.model.trainType.length > 0
-                           ? row.model.trainType + " " + row.model.trainNumber
-                           : "" + row.model.trainNumber)
+                    row.hasLine ? row.badgeText + " " + row.model.trainNumber : row.badgeText
+                readonly property bool stale: row.model.ringState === "stale"
 
                 // One assistive announcement carrying everything the marker
                 // conveys visually: identity, speed, and delay state.
@@ -184,6 +173,8 @@ Rectangle {
                         s += ", " + qsTr("stopped")
                     if (row.model.delayMinutes > 0)
                         s += ", " + qsTr("%1 minutes late").arg(row.model.delayMinutes)
+                    if (row.stale)   // the hollow badge; also cancelled / not running
+                        s += ", " + qsTr("not running or position out of date")
                     return s
                 }
                 Accessible.onPressAction: row.activate()
@@ -204,19 +195,35 @@ Rectangle {
                     anchors.rightMargin: 8
                     spacing: 8
 
-                    // Type colour, so the list and the map read as one dataset.
+                    // The marker's capsule: type-coloured fill, hollow when stale, so
+                    // the list and the map read as one dataset.
                     Rectangle {
-                        Layout.preferredWidth: 10
-                        Layout.preferredHeight: 10
-                        radius: 5
-                        color: Theme.trainColorFor(row.model.trainType, row.model.category,
-                                                   row.model.speed)
+                        id: badge
+                        Layout.preferredWidth: Math.max(28, badgeLabel.implicitWidth + 14)
+                        Layout.preferredHeight: badgeLabel.implicitHeight + 6
+                        radius: height / 2
+                        color: row.stale ? Theme.cardBg
+                                         : Theme.trainColorFor(row.model.trainType, row.model.category,
+                                                               row.model.speed)
+                        border.color: row.stale ? Theme.trainStale : Theme.markerEdge
+                        border.width: row.stale ? 2 : 1
+
+                        Label {
+                            id: badgeLabel
+                            anchors.centerIn: parent
+                            textFormat: Text.PlainText
+                            text: row.badgeText
+                            font.pointSize: TypeScale.caption
+                            font.bold: true
+                            color: row.stale ? Theme.textMuted : Theme.inkFor(badge.color)
+                        }
                     }
 
+                    // A line letter alone doesn't identify a train: add its number.
                     Label {
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
-                        text: row.label
+                        text: row.hasLine ? row.model.trainNumber : ""
                         elide: Text.ElideRight
                         font.pointSize: TypeScale.body
                         color: Theme.textStrong

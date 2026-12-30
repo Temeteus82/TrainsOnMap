@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import TrainsOnMap
 
 /// Slide-in panel showing a single train's timetable.
-Rectangle {
+Card {
     id: root
 
     // Bound to a TrainDetailsService instance from Main.qml.
@@ -32,11 +32,6 @@ Rectangle {
         return Theme.textMuted
     }
 
-    color: Theme.cardBg
-    border.color: Theme.hairline
-    border.width: 1
-    radius: 8
-
     // U2-O4: a panel fading in on the right is a silent event for a screen-reader
     // user, and Qt Quick has no live-region equivalent to announce it. Focus
     // already enters this root when the panel opens (U2-W4), so naming the root
@@ -47,6 +42,48 @@ Rectangle {
                      ? qsTr("Timetable for %1").arg(root.details.title)
                      : qsTr("Train details")
     Accessible.description: qsTr("Press Escape to close.")
+
+    /// A stop time: "arr 12.03", with the scheduled time struck through beside the
+    /// estimate once they differ.
+    component StopTime: Row {
+        id: stopTime
+        property string prefix: ""
+        required property string scheduled
+        required property string estimated
+        property color ink: Theme.textStrong
+        readonly property bool changed: estimated.length > 0
+
+        spacing: 5
+        // One announcement; the strike-through is invisible to a screen reader.
+        Accessible.role: Accessible.StaticText
+        Accessible.name: (prefix.length > 0 ? prefix + " " : "")
+                         + (changed ? qsTr("%1, now %2").arg(scheduled).arg(estimated) : scheduled)
+
+        Label {
+            Accessible.ignored: true
+            visible: text.length > 0
+            textFormat: Text.PlainText
+            text: stopTime.prefix
+            font.pointSize: TypeScale.body
+            color: Theme.textMuted
+        }
+        Label {
+            Accessible.ignored: true
+            textFormat: Text.PlainText
+            text: stopTime.scheduled
+            font.pointSize: TypeScale.body
+            font.strikeout: stopTime.changed
+            color: stopTime.changed ? Theme.textMuted : stopTime.ink
+        }
+        Label {
+            Accessible.ignored: true
+            visible: stopTime.changed
+            textFormat: Text.PlainText
+            text: stopTime.estimated
+            font.pointSize: TypeScale.body
+            color: stopTime.ink
+        }
+    }
 
     // U2-W4: Escape closes a transient panel in every application the user has
     // ever used. Gated on hasSelection because the Loader keeps this item alive
@@ -59,7 +96,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
+        anchors.margins: root.padding
         spacing: 8
 
         // ---- Header ------------------------------------------------------
@@ -94,40 +131,10 @@ Rectangle {
                 background: Rectangle { color: Theme.cancelledBg; radius: 4 }
                 visible: root.details.cancelled
             }
-            // Close button — keyboard-focusable (W4) with a drawn icon (O3).
-            Rectangle {
-                id: closeBtn
-                Layout.preferredWidth: 32
-                Layout.preferredHeight: 32
-                radius: 6
-                color: closeHover.hovered ? Theme.subtleHover : "transparent"
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Close")
-                AppIcon {
-                    anchors.centerIn: parent
-                    name: "close"
-                    color: Theme.textMuted
-                    size: TypeScale.iconSm
-                }
-                // Keyboard focus ring.
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 6
-                    color: "transparent"
-                    border.color: Theme.focusRing
-                    border.width: 2
-                    visible: closeBtn.activeFocus
-                }
-                HoverHandler { id: closeHover }
-                TapHandler { onTapped: root.details.clear() }
-                Keys.onPressed: (event) => {
-                    if (event.key === Qt.Key_Space || event.key === Qt.Key_Return
-                            || event.key === Qt.Key_Enter) {
-                        root.details.clear()
-                        event.accepted = true
-                    }
-                }
+            IconButton {
+                iconName: "close"
+                text: qsTr("Close")
+                onClicked: root.details.clear()
             }
         }
 
@@ -357,13 +364,16 @@ Rectangle {
                             }
 
                             HoverHandler { id: carHover }
-                            ToolTip.visible: carHover.hovered || car.activeFocus
-                            ToolTip.text: car.locomotive
-                                ? (car.vehicleType + (car.powerType.length > 0
-                                                      ? " · " + car.powerType : ""))
-                                : (qsTr("Car %1").arg(car.label)
-                                   + (car.vehicleType.length > 0 ? " · " + car.vehicleType : "")
-                                   + (car.amenities.length > 0 ? "\n" + car.amenities.join(", ") : ""))
+                            // Declared, not attached: see IconButton.qml.
+                            ToolTip {
+                                visible: carHover.hovered || car.activeFocus
+                                text: car.locomotive
+                                    ? (car.vehicleType + (car.powerType.length > 0
+                                                          ? " · " + car.powerType : ""))
+                                    : (qsTr("Car %1").arg(car.label)
+                                       + (car.vehicleType.length > 0 ? " · " + car.vehicleType : "")
+                                       + (car.amenities.length > 0 ? "\n" + car.amenities.join(", ") : ""))
+                            }
                         }
                     }
                 }
@@ -415,54 +425,10 @@ Rectangle {
         }
 
         // ---- Show-all toggle (reveals passed-through timing points) -------
-        // Keyboard-focusable checkbox (W4) with a drawn tick (O3).
-        Item {
+        ToggleRow {
             id: allToggle
-            Layout.fillWidth: true
-            implicitHeight: 32   // toward the 44 px desktop hit-target guideline
-            property bool checked: false
-
-            activeFocusOnTab: true
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: qsTr("Show all timing points")
-            Accessible.checkable: true
-            Accessible.checked: checked
-            Keys.onPressed: (event) => {
-                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return
-                        || event.key === Qt.Key_Enter) {
-                    allToggle.checked = !allToggle.checked
-                    event.accepted = true
-                }
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                spacing: 7
-
-                Rectangle {
-                    Layout.preferredWidth: 16
-                    Layout.preferredHeight: 16
-                    radius: 4
-                    color: allToggle.checked ? Theme.accent : "transparent"
-                    border.color: allToggle.activeFocus ? Theme.focusRing
-                                  : (allToggle.checked ? Theme.accent : Theme.controlOutline)
-                    border.width: allToggle.activeFocus ? 2 : 1.5
-                    AppIcon {
-                        anchors.centerIn: parent
-                        name: "check"
-                        color: Theme.accentText
-                        size: 12
-                        visible: allToggle.checked
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Show all timing points")
-                    font.pointSize: TypeScale.body
-                    color: Theme.textStrong
-                }
-            }
-            TapHandler { onTapped: allToggle.checked = !allToggle.checked }
+            label: qsTr("Show all timing points")
+            onToggled: checked = !checked
         }
 
         // ---- Timetable ---------------------------------------------------
@@ -483,21 +449,7 @@ Rectangle {
             clip: true
             model: timetableModel
             spacing: 0
-            // Theme the scrollbar to the dark panel: the native style renders a
-            // light handle that clashes with the card. A thin muted-ink handle
-            // that fades in on hover/press reads correctly in both light and dark.
-            ScrollBar.vertical: ScrollBar {
-                id: vbar
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: width / 2
-                    color: Theme.textMuted
-                    opacity: vbar.pressed ? 0.75 : (vbar.hovered ? 0.55 : 0.35)
-                    // U2-O5: gated like every other animation in the app.
-                    Behavior on opacity { enabled: !Theme.reducedMotion
-                        NumberAnimation { duration: 120 } }
-                }
-            }
+            ScrollBar.vertical: ThinScrollBar { id: vbar }
 
             // When a newly selected train's stops load, scroll the timetable so
             // the NEXT stop sits at the top (current position in view, upcoming
@@ -537,22 +489,13 @@ Rectangle {
                 // ItemDelegate's stock background is painted from the *system*
                 // palette, not the app theme, so in dark mode it put a light fill
                 // behind near-white row text. Drive it from Theme instead — and
-                // since we're replacing it anyway, it also carries the hover fill
-                // and the next-stop accent stripe below.
+                // since we're replacing it anyway, it also marks the next stop.
                 background: Rectangle {
-                    color: stopRow.isNext ? Theme.subtleHover
-                                          : (stopRow.hovered ? Theme.subtleHover : "transparent")
-                    // Accent stripe marking the next booked stop the train will reach.
-                    Rectangle {
-                        visible: stopRow.isNext
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 3
-                        color: Theme.accent
-                    }
+                    radius: 8
+                    color: stopRow.isNext || stopRow.hovered ? Theme.subtleHover : "transparent"
                 }
 
+                required property int index
                 required property string stationName
                 required property bool cancelled
                 required property string track
@@ -586,22 +529,75 @@ Rectangle {
                 readonly property string passEst: estimatedDeparture.length > 0 ? estimatedDeparture
                                                                                 : estimatedArrival
 
+                // Route line with a dot per stop: accent as far as the train has
+                // been, a ringed dot at the next stop, small dots for points it
+                // only passes. Progress is shape as well as colour (filled/hollow).
+                Item {
+                    id: rail
+                    width: 26
+                    height: parent.height
+                    readonly property color ink: stopRow.passed ? Theme.accent : Theme.controlOutline
+                    // Level with the station name, however tall the row grows.
+                    readonly property real dotY: rowLayout.anchors.topMargin + nameRow.height / 2
+
+                    Rectangle {
+                        visible: stopRow.index > 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 2
+                        height: rail.dotY
+                        color: rail.ink
+                    }
+                    Rectangle {
+                        visible: stopRow.index < stopRow.ListView.view.count - 1
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: rail.dotY
+                        width: 2
+                        height: parent.height - y
+                        color: rail.ink
+                    }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: rail.dotY - height / 2
+                        width: stopRow.isNext ? 14 : (stopRow.stopping ? 10 : 6)
+                        height: width
+                        radius: width / 2
+                        color: stopRow.passed || !stopRow.stopping ? rail.ink : Theme.cardBg
+                        border.color: stopRow.isNext ? Theme.accent : rail.ink
+                        border.width: 2
+
+                        Rectangle {
+                            visible: stopRow.isNext
+                            anchors.centerIn: parent
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: Theme.accent
+                        }
+                    }
+                }
+
                 RowLayout {
                     id: rowLayout
                     anchors.fill: parent
-                    anchors.leftMargin: stopRow.stopping ? 6 : 18   // indent passed points
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
+                    anchors.leftMargin: rail.width + 4
                     // Reserve the scrollbar's width on the right so the (rightmost)
                     // delay-badge column isn't hidden under the overlaid ScrollBar.
                     anchors.rightMargin: 12 + (vbar.visible ? vbar.width : 0)
                     spacing: 10
-                    // Dim stops the train has already left (journey progress).
-                    opacity: stopRow.passed ? 0.45 : 1.0
 
                     // Station + track / "passing"
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
                         spacing: 0
+                        // Dim stops the train has already left (journey progress). Only
+                        // this column: the times are muted already, and dimming them on
+                        // top of that made them unreadable.
+                        opacity: stopRow.passed ? 0.45 : 1.0
                         RowLayout {
+                            id: nameRow
                             Layout.fillWidth: true
                             spacing: 6
                             Label {
@@ -614,6 +610,9 @@ Rectangle {
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
+                        }
+                        RowLayout {
+                            spacing: 6
                             // "NEXT" pill on the next booked stop.
                             Rectangle {
                                 visible: stopRow.isNext
@@ -631,16 +630,16 @@ Rectangle {
                                     font.bold: true
                                 }
                             }
-                        }
-                        Label {
-                            textFormat: Text.PlainText
-                            text: stopRow.stopping
-                                  ? (stopRow.track.length > 0 ? qsTr("Track %1").arg(stopRow.track) : "")
-                                  : qsTr("passing")
-                            color: Theme.textMuted
-                            font.pointSize: TypeScale.caption
-                            font.italic: !stopRow.stopping
-                            visible: text.length > 0
+                            Label {
+                                textFormat: Text.PlainText
+                                text: stopRow.stopping
+                                      ? (stopRow.track.length > 0 ? qsTr("Track %1").arg(stopRow.track) : "")
+                                      : qsTr("passing")
+                                color: Theme.textMuted
+                                font.pointSize: TypeScale.caption
+                                font.italic: !stopRow.stopping
+                                visible: text.length > 0
+                            }
                         }
                         // Delay cause (top-level category, e.g. "Onnettomuus"), when known.
                         Label {
@@ -666,21 +665,26 @@ Rectangle {
                             Row {
                                 id: forecastBar
                                 readonly property real barWidth: 72
-                                Layout.preferredWidth: barWidth
-                                Layout.preferredHeight: 6
+                                spacing: 1
                                 Rectangle {
+                                    visible: width > 0
                                     width: forecastBar.barWidth * stopRow.pOnTime
                                     height: 6
+                                    radius: 3
                                     color: Theme.forecastOnTime
                                 }
                                 Rectangle {
+                                    visible: width > 0
                                     width: forecastBar.barWidth * stopRow.pMinor
                                     height: 6
+                                    radius: 3
                                     color: Theme.forecastMinor
                                 }
                                 Rectangle {
+                                    visible: width > 0
                                     width: forecastBar.barWidth * stopRow.pMajor
                                     height: 6
+                                    radius: 3
                                     color: Theme.forecastMajor
                                 }
                             }
@@ -699,8 +703,10 @@ Rectangle {
                                 color: Theme.textMuted
                                 font.pointSize: TypeScale.caption
                             }
-                            ToolTip.visible: forecastHover.hovered
-                            ToolTip.text: stopRow.forecastText
+                            ToolTip {
+                                visible: forecastHover.hovered
+                                text: stopRow.forecastText
+                            }
                             HoverHandler { id: forecastHover }
                         }
                     }
@@ -708,46 +714,39 @@ Rectangle {
                     // Arrival / departure times (booked stops)
                     ColumnLayout {
                         spacing: 0
-                        Layout.alignment: Qt.AlignRight
+                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
                         visible: stopRow.stopping
-                        Label {
-                            textFormat: Text.PlainText
+                        StopTime {
                             Layout.alignment: Qt.AlignRight
-                            font.pointSize: TypeScale.body
-                            color: Theme.textStrong
-                            visible: stopRow.scheduledArrival.length > 0
-                            text: stopRow.estimatedArrival.length > 0
-                                  ? qsTr("arr %1 → %2").arg(stopRow.scheduledArrival).arg(stopRow.estimatedArrival)
-                                  : qsTr("arr %1").arg(stopRow.scheduledArrival)
+                            visible: scheduled.length > 0
+                            prefix: qsTr("arr")
+                            scheduled: stopRow.scheduledArrival
+                            estimated: stopRow.estimatedArrival
+                            ink: stopRow.passed ? Theme.textMuted : Theme.textStrong
                         }
-                        Label {
-                            textFormat: Text.PlainText
+                        StopTime {
                             Layout.alignment: Qt.AlignRight
-                            font.pointSize: TypeScale.body
-                            color: Theme.textStrong
-                            visible: stopRow.scheduledDeparture.length > 0
-                            text: stopRow.estimatedDeparture.length > 0
-                                  ? qsTr("dep %1 → %2").arg(stopRow.scheduledDeparture).arg(stopRow.estimatedDeparture)
-                                  : qsTr("dep %1").arg(stopRow.scheduledDeparture)
+                            visible: scheduled.length > 0
+                            prefix: qsTr("dep")
+                            scheduled: stopRow.scheduledDeparture
+                            estimated: stopRow.estimatedDeparture
+                            ink: stopRow.passed ? Theme.textMuted : Theme.textStrong
                         }
                     }
 
                     // Single pass-through time
-                    Label {
-                        textFormat: Text.PlainText
-                        Layout.alignment: Qt.AlignRight
-                        visible: !stopRow.stopping && stopRow.passTime.length > 0
-                        font.pointSize: TypeScale.body
-                        color: Theme.textMuted
-                        text: stopRow.passEst.length > 0
-                              ? qsTr("%1 → %2").arg(stopRow.passTime).arg(stopRow.passEst)
-                              : stopRow.passTime
+                    StopTime {
+                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                        visible: !stopRow.stopping && scheduled.length > 0
+                        scheduled: stopRow.passTime
+                        estimated: stopRow.passEst
+                        ink: Theme.textMuted
                     }
 
                     // Delay badge (booked stops only)
                     Label {
                         textFormat: Text.PlainText
-                        Layout.alignment: Qt.AlignRight
+                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
                         Layout.preferredWidth: 42
                         horizontalAlignment: Text.AlignRight
                         font.pointSize: TypeScale.body

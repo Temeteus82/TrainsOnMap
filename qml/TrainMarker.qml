@@ -43,23 +43,6 @@ MapQuickItem {
         return "" + number;                    // "967" until the type cache loads
     }
 
-    // Pick black or white ink for text on a coloured capsule — whichever gives the
-    // most contrast (WCAG relative luminance). Same idea as Theme.accentText, but
-    // the train fill varies per type so it's computed: hardcoded white fell below
-    // 4.5:1 on the light hues (cyan/orange/pink/stale-grey).
-    function inkFor(fill) {
-        // WCAG 2's relative-luminance formula weights red at only 0.2126, so a
-        // fully saturated red/magenta (IC's #FF0000, HV/MV's #FF006E) scores as
-        // "dark enough" for black text to numerically win (5.25:1 vs 4.0:1 for
-        // white) — even though white reads far more legibly in practice. This is
-        // a known blind spot of the WCAG 2 math for red hues (part of why WCAG 3
-        // proposes APCA instead); bias to white for that specific case rather
-        // than reimplementing a whole perceptual-contrast algorithm for it.
-        if (fill.r > 0.9 && fill.g < 0.1)
-            return "white"
-        return Theme.inkFor(fill)
-    }
-
     readonly property color trainColor: colorFor(model.trainType, model.category, model.speed)
     readonly property string badgeLabel: labelFor(model.commuterLine, model.trainType, model.trainNumber)
 
@@ -82,7 +65,7 @@ MapQuickItem {
     readonly property color dotColor: stale ? Theme.trainStale : trainColor
     // Contrast-correct ink for the capsule labels (computed once per fill change).
     // A stale capsule is hollow (card fill), so its labels use card text.
-    readonly property color labelInk: stale ? Theme.textMuted : inkFor(dotColor)
+    readonly property color labelInk: stale ? Theme.textMuted : Theme.inkFor(dotColor)
 
     // ---- Direction-arrow geometry (TrainSpotter parity) ------------------
     readonly property real arrowW: 11

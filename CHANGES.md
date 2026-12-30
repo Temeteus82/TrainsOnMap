@@ -8,6 +8,41 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## UI polish (2026-12-30)
+
+All three steps of docs/ui-polish-plan.md.
+
+### ♻️ Changes
+- [x] All panels share one `Card`: same radius, padding and soft shadow
+      (`RectangularShadow`). Both right-hand panels are 340 px wide.
+- [x] Shared `IconButton` and `ThinScrollBar` replace the per-panel copies; the
+      scrollbar is hidden when there is nothing to scroll.
+- [x] Checkboxes are sliding switches with a hover state, also on "Show all timing
+      points". The theme segments have a hover state too.
+- [x] Refresh is an icon button in the header; "Refreshing…" shows under the title.
+- [x] The train count is the headline, with a LIVE / OFFLINE pill beside it. The
+      track segment count moved to "Legend & settings".
+- [x] The right-hand panels slide in slightly as they fade, unless "Reduce motion"
+      is on.
+- [x] The train list shows the marker's coloured badge (`IC 967`, `R`) instead of a
+      dot; hollow when the map marker is (not running, or an old position).
+- [x] The timetable has a route line: filled dots for passed stops, a ringed dot for
+      the next, hollow for the rest, small dots for points passed without stopping.
+- [x] A changed time shows the scheduled one struck through beside the new one, and
+      the forecast bar has rounded ends.
+
+### 🐛 Bug fixes
+- [x] The carriage and forecast tooltips never appeared in deployed builds: the
+      attached `ToolTip` needs the `QtQuick.Controls` module, which isn't deployed.
+- [x] Tooltips, spinners and text selection follow the app's Light/Dark choice
+      instead of the system's.
+
+### 📋 Follow-ups
+- [ ] After a train is opened from the list, Tab goes to the left card instead of
+      the panel's Close button. v0.2.0 does the same.
+
+---
+
 ## v0.2.0 release (2026-12-24)
 
 First release since v0.1.0 (v0.1.1 was tagged but never published) and the

@@ -33,8 +33,8 @@ QtObject {
     readonly property color cardBg:    isDark ? Qt.rgba(0.11, 0.12, 0.14, 0.97)
                                               : Qt.rgba(1, 1, 1, 0.96)
     readonly property color hairline:  isDark ? "#34373d" : "#e6e8ec"
-    // Boundary of an *interactive* control (unchecked checkbox, segmented-control
-    // frame). Deliberately not `hairline`: that's a divider, and at 1.2:1 (light)
+    // Boundary of an *interactive* control (a switch that is off, segmented-control
+    // frame) and the timetable's route line. Deliberately not `hairline`: that's a divider, and at 1.2:1 (light)
     // / 1.4:1 (dark) against the card it left an unchecked control with no
     // perceptible edge — the affordance appeared only once the control was
     // already on. WCAG 1.4.11 wants >= 3:1, and a control boundary has to clear
@@ -42,7 +42,7 @@ QtObject {
     // (3.7 / 4.0) and against `subtleHover`, which fills the segmented control
     // (3.4 / 3.5).
     readonly property color controlOutline: isDark ? "#767d88" : "#7e858f"
-    readonly property color shadow:    isDark ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(0, 0, 0, 0.06)
+    readonly property color shadow:    isDark ? Qt.rgba(0, 0, 0, 0.55) : Qt.rgba(0, 0, 0, 0.22)
 
     // ---- Text -------------------------------------------------------------
     readonly property color textStrong: isDark ? "#f2f4f7" : "#1a1d21"
@@ -61,11 +61,9 @@ QtObject {
     readonly property color subtlePress: isDark ? "#30353c" : "#e4e7ec"
 
     // ---- Live indicator ---------------------------------------------------
-    // `liveOn` tints the 10 px connected dot, which only has to clear the 3:1
-    // WCAG 1.4.11 asks of a graphical object. The same green as *text* measured
-    // 3.04:1 on the light card — under 1.4.3's 4.5:1 — so the "LIVE" label reads
-    // from `liveOnText` instead: same hue, darkened to 5.4:1. Dark mode never
-    // failed (5.4:1), so it keeps one green for both roles.
+    // The dot and the "LIVE" label sit on the pill's `subtleHover` fill and both use
+    // `liveOnText` (4.9:1 light, 4.7:1 dark): the plain green is 2.8:1 there in
+    // light mode, under WCAG 1.4.11's 3:1 for a graphic. `liveOn` feeds `ringReady`.
     readonly property color liveOn:     "#18a957"
     readonly property color liveOnText: isDark ? "#18a957" : "#0f7a3d"
     // Disconnected dot. The old greys (#b0b6be / #5c636c) sat at 2.0:1 / 2.7:1 on
@@ -212,8 +210,17 @@ QtObject {
     // surface that colours its own fill at runtime (train markers, amenity badges)
     // instead of picking from Theme's own fixed light/dark pairs.
     function inkFor(fill) {
+        // WCAG 2's relative-luminance formula weights red at only 0.2126, so a
+        // fully saturated red/magenta (IC's #FF0000, HV/MV's #FF006E) scores as
+        // "dark enough" for black text to numerically win (5.25:1 vs 4.0:1 for
+        // white) — even though white reads far more legibly in practice. This is
+        // a known blind spot of the WCAG 2 math for red hues (part of why WCAG 3
+        // proposes APCA instead); bias to white for that specific case rather
+        // than reimplementing a whole perceptual-contrast algorithm for it.
+        if (fill.r > 0.9 && fill.g < 0.1)
+            return "white"
         const lin = (c) => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
         const L = 0.2126 * lin(fill.r) + 0.7152 * lin(fill.g) + 0.0722 * lin(fill.b)
-        return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#15171b" : "white"
+        return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#000000" : "white"
     }
 }

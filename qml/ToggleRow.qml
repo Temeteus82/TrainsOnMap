@@ -4,9 +4,9 @@ import QtQuick.Layouts
 
 import TrainsOnMap
 
-/// A single labelled checkbox row, keyboard-focusable with a visible focus ring
-/// (same accessibility pattern as InfoPanel's Appearance segments). Used for the
-/// map's show/hide toggles (track legend, train-category filters).
+/// A single labelled switch row, keyboard-focusable with a visible focus ring
+/// (same accessibility pattern as InfoPanel's Appearance segments). Used for every
+/// on/off setting in the panels.
 Item {
     id: root
 
@@ -35,26 +35,21 @@ Item {
         }
     }
 
+    // Hover fill and keyboard focus ring; reaches past the row so the label stays
+    // aligned with the text around it.
+    Rectangle {
+        anchors.fill: parent
+        anchors.leftMargin: -6
+        anchors.rightMargin: -6
+        radius: 8
+        color: hover.hovered ? Theme.subtleHover : "transparent"
+        border.color: Theme.focusRing
+        border.width: root.activeFocus ? 2 : 0
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 8
-
-        Rectangle {
-            Layout.preferredWidth: 16
-            Layout.preferredHeight: 16
-            radius: 3
-            color: root.checked ? Theme.accent : "transparent"
-            border.color: root.checked ? Theme.accent : Theme.controlOutline
-            border.width: 1.5
-
-            AppIcon {
-                anchors.centerIn: parent
-                visible: root.checked
-                name: "check"
-                color: Theme.accentText
-                size: TypeScale.iconSm
-            }
-        }
 
         Label {
             id: labelText
@@ -62,21 +57,35 @@ Item {
             text: root.label
             font.pointSize: TypeScale.body
             color: Theme.textStrong
-            // Wrap rather than elide: these name what the checkbox does, and half
+            // Wrap rather than elide: these name what the switch does, and half
             // a label with an ellipsis is worse than two lines.
             wrapMode: Text.Wrap
         }
+
+        // On/off is carried by the thumb's side and the fill, not by hue alone.
+        Rectangle {
+            Layout.preferredWidth: 34
+            Layout.preferredHeight: 20
+            radius: height / 2
+            color: root.checked ? Theme.accent : "transparent"
+            border.color: root.checked ? Theme.accent : Theme.controlOutline
+            border.width: 1.5
+
+            Rectangle {
+                width: 12
+                height: 12
+                radius: 6
+                x: root.checked ? parent.width - width - 4 : 4
+                anchors.verticalCenter: parent.verticalCenter
+                color: root.checked ? Theme.accentText : Theme.controlOutline
+                Behavior on x {
+                    enabled: !Theme.reducedMotion
+                    NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                }
+            }
+        }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -3
-        radius: 6
-        color: "transparent"
-        border.color: Theme.focusRing
-        border.width: 2
-        visible: root.activeFocus
-    }
-
+    HoverHandler { id: hover }
     TapHandler { onTapped: root.toggled() }
 }

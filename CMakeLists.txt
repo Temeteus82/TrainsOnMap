@@ -135,6 +135,9 @@ qt_add_qml_module(TrainsOnMap
         qml/TrainDetailPanel.qml
         qml/StationBoardPanel.qml
         qml/TrainListPanel.qml
+        qml/Card.qml
+        qml/ThinScrollBar.qml
+        qml/IconButton.qml
         qml/ToggleRow.qml
         qml/CollapseButton.qml
         qml/Theme.qml
