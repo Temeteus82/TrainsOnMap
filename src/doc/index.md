@@ -16,11 +16,11 @@ binds to.
 
 | Class / File | Description |
 |--------------|-------------|
-| [DigitrafficClient](DigitrafficClient.md) | REST poller — bootstraps and 60 s-resyncs the full fleet from `train-locations/latest`, plus metadata/status/routes from `/live-trains`. Owns the `TrainListModel`. |
+| [DigitrafficClient](DigitrafficClient.md) | REST poller — bootstraps and 60 s-resyncs the full fleet from `train-locations/latest`, plus metadata/status/routes from `/live-trains`. Owns the `TrainListModel` and `StationListModel`. |
 | [DigitrafficMqttClient](DigitrafficMqttClient.md) | Live MQTT-over-WebSocket stream of position deltas; upserts into the shared `TrainListModel` and re-emits per-train timetable messages. |
 | [MqttCodec](MqttCodec.md) | Header-only `mqttwire` namespace — minimal MQTT 3.1.1 wire encoders/decoders (CONNECT/SUBSCRIBE/PUBLISH parsing). |
 | [TrainDetailsService](TrainDetailsService.md) | On-demand detail backend — fetches a run's timetable + carriage composition, streams live updates, drives the detail panel. |
-| [DigitrafficFormat](DigitrafficFormat.md) | Header-only `digitraffic` namespace — the ISO-timestamp and delay-cause formatting shared by the station board and the train detail panel. |
+| [DigitrafficFormat](DigitrafficFormat.md) | Header-only `digitraffic` namespace — timestamp, station-name and delay-cause formatting, JSON parsing and input checks shared by the Digitraffic clients. |
 | [NetworkDiagnostics](NetworkDiagnostics.md) | Header-only `netdiag` namespace — TLS-error logging for the four `QNetworkAccessManager` owners. Logs only; never ignores a certificate error. |
 
 ## Models (QML-bound)
@@ -45,6 +45,20 @@ binds to.
 | [TrackService](TrackService.md) | GUI-facing owner of the baked rail network; provides the Tier-1/Tier-2 map-matching (`matchToNetwork` / `matchOnRoute`, plus the `TrackMatch` / `RouteMatchRequest` value types). |
 | [RailGraph](RailGraph.md) | Pure, Qt-Core-only Tier-2 core — geometry + topology + station crosswalk; Dijkstra routing, chainage-windowed projection, platform snapping. Unit-tested. |
 | [Projection](Projection.md) | Header-only `tm35fin` namespace — EPSG:3067 → WGS84 datum conversion and the shared tangent-plane segment-matching helpers. |
+
+## Without a page yet
+
+These are documented only by the comments in their headers.
+
+| Class | Description |
+|-------|-------------|
+| [StationBoardService](../StationBoardService.h) | Fetches the clicked station's arrivals and departures; refreshes every 45 s while open. |
+| [StationBoardModel](../StationBoardModel.h) | `QRangeModel` of station board rows. |
+| [StationListModel](../StationListModel.h) | `QRangeModel` of passenger stations for the map's station dots. |
+| [TrainFilterModel](../TrainFilterModel.h) | `QSortFilterProxyModel` behind the sidebar's train list: category toggles and text search. |
+| [FmiWeatherClient](../FmiWeatherClient.h) | FMI air temperatures for the optional weather overlay. |
+| [WeatherStationModel](../WeatherStationModel.h) | `QRangeModel` of weather stations. |
+| [FleetMetadata](../FleetMetadata.h) | Read-only view of `DigitrafficClient`'s station and delay-cause names, shared by two services. |
 
 ## Architecture at a glance
 

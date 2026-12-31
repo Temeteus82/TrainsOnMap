@@ -21,8 +21,7 @@ itself only adds a type-safe replace/clear API and a few convenience properties.
   `TimetableFilterModel` proxy.
 - **Unit-tested** directly by `tests/tst_timetablemodel.cpp`, which pins the
   reflected role table and the `setStops`/`clear`/`count` contract.
-- **Qt modules:** Qt6::Core, Qt6::Qml — `QRangeModel` lives in QtQml, and the
-  test target links `Qt6::Qml` for the `QtQmlIntegration` header. Requires Qt 6.10+
+- **Qt modules:** Qt6::Core (`QRangeModel`), Qt6::Qml (`QtQmlIntegration`). Requires Qt 6.10+
   (`QRangeModel`) and the multi-role row representation (Qt 6.11+).
 
 ## 3. Class Hierarchy and Role
@@ -64,6 +63,8 @@ On the `TimetableStop` gadget — each becomes a QML **role** of the same name
 | `stopping` | `bool` | True = booked/commercial stop; false = passed through. |
 | `passed` | `bool` | The train has already departed/arrived here (journey progress). |
 | `isNext` | `bool` | First booked stop the train hasn't reached yet. |
+| `causeText` | `QString` | Delay cause in words; empty if none. |
+| `delayForecast` | `QList<double>` | Forecast delay distribution, five probabilities in `DelayLabels` order. Empty when there is no forecast. |
 
 ## 5. Enumerations
 
@@ -73,10 +74,13 @@ hand-written enum.
 ## 6. Public Member Variables
 
 None on the model. `TimetableStop` is a public `Q_GADGET` value type whose data
-members back the roles above; it additionally carries three **build-time
+members back the roles above; it additionally carries **build-time
 accumulators deliberately left without `Q_PROPERTY`** (so they stay invisible to
-the model and QML): `sawCommercial`, `sawTrainStopping`, and `sawActual` — used by
-`TrainDetailsService`/`setStops` to resolve `stopping` and `passed`.
+the model and QML), used by `TrainDetailsService`/`setStops`:
+
+- `sawCommercial`, `sawTrainStopping`, `sawActual` resolve `stopping` and `passed`.
+- `causeCode`, `causeDetailedCode` resolve `causeText` once the names have loaded.
+- `scheduledArrivalUtc`, `scheduledDepartureUtc`, `departed` feed the delay forecast.
 
 The header also specialises `QRangeModel::RowOptions<TimetableStop>` to
 `RowCategory::MultiRoleItem`, opting the gadget into multi-role-per-item
@@ -87,12 +91,12 @@ than to columns — exactly what the QML list delegate needs.
 
 #### void countChanged()
 
-Emitted when the number of rows changes (on `setStops`/`clear`).
+Emitted on every model reset, row insert or row removal.
 
 #### void progressChanged()
 
-Emitted when the derived journey progress changes (`passedStops`/`totalStops`/
-`nextStopRow`), including on every live rebuild so the progress marker advances.
+Emitted when `passedStops`, `totalStops` or `nextStopRow` changes, and on every
+model reset.
 
 ## 8. Public Slots and Q_INVOKABLE Methods
 
@@ -115,9 +119,10 @@ progress from each stop's `sawActual` flag: the last point that recorded an
 up to and including it is marked `passed`, and the first booked stop after it is
 marked `isNext`. Counts
 `totalStops`/`passedStops` over the booked stops and records `nextStopRow`.
-Recomputed on every (re)build, so live MQTT updates advance the marker. Uses a full
-`beginResetModel`/`endResetModel` (timetables are small and arrive wholesale) and
-emits `countChanged` + `progressChanged`.
+Recomputed on every (re)build, so live MQTT updates advance the marker. When the
+station sequence is unchanged (the live-update case) the rows are assigned in place
+with one `dataChanged`, so delegates and the scroll position survive. A different
+sequence is a full `beginResetModel`/`endResetModel`.
 
 #### void clear()
 
@@ -181,6 +186,6 @@ origin.sawActual = true;            // train has departed here
 stops.push_back(origin);
 // … more stops …
 
-model->setStops(stops);             // resets the model; derives passed/isNext
+model->setStops(stops);             // new station sequence, so a reset; derives passed/isNext
 // model->nextStopRow() now points at the first not-yet-reached booked stop.
 ```

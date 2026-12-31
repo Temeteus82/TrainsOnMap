@@ -13,7 +13,7 @@ together.
 > code. Where they disagree with `src/`, `src/` wins.
 >
 > For how the app is actually built: **[`src/doc/index.md`](../src/doc/index.md)**
-> (one reference page per C++ class) and the repo [`README.md`](../README.md).
+> (reference pages for the C++ classes) and the repo [`README.md`](../README.md).
 >
 > ### Where the shipping app deliberately diverged
 >
@@ -22,8 +22,8 @@ together.
 > | `QMqttClient` (Qt MQTT module) | Hand-rolled MQTT 3.1.1 in [`src/MqttCodec.h`](../src/MqttCodec.h) over a plain `QWebSocket` | Qt MQTT is a separate installable component, absent from a default Qt install. The framing/reassembly these docs call "gone" is [`DigitrafficMqttClient`](../src/doc/DigitrafficMqttClient.md)'s job again. |
 > | `/trains/{date}` summary cache **+** `/live-trains` fallback | `/live-trains` only, polled with `?version=` deltas | One source covers currently-running trains regardless of departure date, so the cross-midnight fallback these docs build has nothing to fall back *from*. The summary cache was declined as redundant. |
 > | Rings: amber 1–5 min, red > 5 min | Amber ≥ 5, red ≥ 15, **scheduled passenger trains only** | Refined against live data — the original thresholds lit up most of the map. |
-> | `fillColorRole` / `badgeLabelRole` computed in C++ | `colorFor()` / `labelFor()` in [`qml/TrainMarker.qml`](../qml/TrainMarker.qml) | Two profiler runs measured the marker bindings at ~0.005 ms/frame and explicitly declined moving them to C++, which would couple the model to the UI palette for no gain. |
-> | `QSortFilterProxyModel` over the train model for category filters | Delegate binds `visible` to `InfoPanel.categoryVisible()` | The one proxy in the tree, `TimetableFilterModel`, filters *timetable rows*, not trains. |
+> | `fillColorRole` / `badgeLabelRole` computed in C++ | `trainColorFor()` in [`qml/Theme.qml`](../qml/Theme.qml) and `labelFor()` in [`qml/TrainMarker.qml`](../qml/TrainMarker.qml) | Two profiler runs measured the marker bindings at ~0.005 ms/frame and explicitly declined moving them to C++, which would couple the model to the UI palette for no gain. |
+> | `QSortFilterProxyModel` over the train model for category filters | Delegate binds `visible` to `InfoPanel.categoryVisible()` | Map markers are not proxied. The sidebar's train list is: `TrainFilterModel` applies the same toggles plus a text search. |
 > | Upsert key `"{trainNumber}-{departureDate}"` string | A `TrainKey` struct (+ `qHash`) | Same identity, no string formatting on a hot path. |
 > | `RailGeometry.bin` (`TSRG`) from `build_rail_geometry.py` | `resources/rails.geojson.qz` (`qCompress`) from [`scripts/bake_rails.py`](../scripts/bake_rails.py) | Schema v2 carries track identity, topology and a station crosswalk for route-constrained matching — see [`docs/track-accuracy-tier2-plan.md`](../docs/track-accuracy-tier2-plan.md). |
 > | A descriptive `User-Agent` | A `Digitraffic-User` header from one shared constant, and **never** a hand-set `Accept-Encoding` | Setting `Accept-Encoding` by hand disables Qt's transparent gzip inflation; every reply then parses as raw gzip and fails silently. |

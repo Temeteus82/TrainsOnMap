@@ -17,6 +17,17 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Documentation check (2026-12-31)
+
+### ♻️ Changes
+- [x] README, `src/doc/` and the status notes in `docs/` and
+      `trainspotter-qt-docs/` compared with the code and corrected.
+
+### 📋 Follow-ups
+- [ ] Seven classes have no page in `src/doc/`; `index.md` lists them.
+
+---
+
 ## UI polish (2026-12-30)
 
 All three steps of docs/ui-polish-plan.md.
@@ -284,7 +295,8 @@ See [docs/qml-review-2026-12-11.md](docs/qml-review-2026-12-11.md).
 
 ### 📋 Follow-ups
 - [ ] Weather (FMI temperature/snow) as model inputs.
-- [ ] Try the aGrUM build on Windows llvm-mingw, and decide whether CI builds it.
+- [x] The aGrUM build works on Windows llvm-mingw (2026-11-29, see the README).
+- [ ] Decide whether CI builds with aGrUM.
 
 ---
 
@@ -1228,8 +1240,9 @@ The five Warning-tier findings from the same audit pass.
       button text immediately and it reverts once the fetch completes.
 
 ### 📋 Left open
-- [ ] Map markers and station dots remain pointer-only (Tab-reaching an
-      individual train/station to open its panel). This is a bigger,
+- [ ] Station dots remain pointer-only. Trains no longer are: the searchable train
+      list (U2-C1) shipped later. Original note: map markers and station dots remain
+      pointer-only (Tab-reaching an individual train/station to open its panel). This is a bigger,
       previously-declined scope item — the project's own history notes it
       "needs a train list view, out of scope now that the list-dependent
       feature ideas were declined" — so it's left as a known limitation rather

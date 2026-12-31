@@ -61,7 +61,7 @@ DigitrafficClient::DigitrafficClient(QObject *parent)
     : QObject(parent)
     , m_net(new QNetworkAccessManager(this))
 {
-    m_net->setTransferTimeout(kRequestTimeout);
+    m_net->setTransferTimeout(digitraffic::kRequestTimeout);
     netdiag::logSslErrors(m_net, "DigitrafficClient");
 }
 ```

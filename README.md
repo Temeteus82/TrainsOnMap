@@ -50,6 +50,11 @@ and a QML map front-end, plus clearly marked extension points.
   with the [aGrUM](https://agrum.gitlab.io) C++ library. Inputs: the delay at
   the last point the train has passed, minutes ahead, train category/type,
   time of day, weekday/weekend, season, and the reported delay cause.
+- **Searchable train list** — the keyboard and screen-reader way to select a train,
+  showing the same categories as the map.
+- **Station board** — click a station dot for its arrivals and departures, refreshed
+  every 45 s while open.
+- **Weather overlay** (optional) — air temperatures from FMI open data.
 - Clean split between a **C++ networking/model backend** and a **QML map UI**.
 
 ## Architecture
@@ -57,11 +62,13 @@ and a QML map front-end, plus clearly marked extension points.
 ```text
 main.cpp                    Bootstraps the QML engine, loads TrainsOnMap/Main.qml
 │
-├─ DigitrafficClient   (C++) REST train-locations/latest snapshot + periodic
-│                            live-trains category map → TrainListModel
-│   └─ TrainListModel  (C++) QAbstractListModel of live trains (roles: coordinate,
-│                            trainNumber, speed, bearing, timestamp); bulk replace
-│                            for the snapshot, per-train upsert for the MQTT stream
+├─ DigitrafficClient   (C++) REST train-locations/latest snapshot + live-trains
+│   │                        metadata every 60 s → TrainListModel; station names and
+│   │                        delay causes once at startup
+│   ├─ TrainListModel  (C++) QAbstractListModel of live trains (roles: coordinate,
+│   │                        trainNumber, speed, bearing, ringState, …); merges the
+│   │                        snapshot, per-train upsert for the MQTT stream
+│   └─ StationListModel (C++) Passenger stations for the clickable map dots
 │
 ├─ DigitrafficMqttClient (C++) MQTT 3.1.1 over WebSocket (MqttCodec.h); subscribes
 │                            to train-locations/# (upserts into TrainListModel) and,
@@ -74,7 +81,16 @@ main.cpp                    Bootstraps the QML engine, loads TrainsOnMap/Main.qm
 ├─ TrainDetailsService (C++) On click, fetches /trains/{date}/{number}, resolves
 │   │                        station codes via /metadata/stations → TimetableModel;
 │   │                        then applies live trainMessage updates for that train
-│   └─ TimetableModel  (C++) QAbstractListModel of merged stops (arr/dep, delay, track)
+│   ├─ TimetableModel  (C++) QRangeModel of merged stops (arr/dep, delay, track);
+│   │                        TimetableFilterModel hides points passed without stopping
+│   ├─ CompositionModel (C++) QRangeModel of the train's carriages
+│   └─ DelayPredictor  (C++) Per-stop delay forecast (aGrUM; a stub without it)
+│
+├─ StationBoardService (C++) Arrivals/departures of the clicked station
+│   └─ StationBoardModel (C++) QRangeModel of board rows
+│
+├─ FmiWeatherClient    (C++) FMI air temperatures, fetched only while the overlay is on
+│   └─ WeatherStationModel (C++) QRangeModel of weather stations
 │
 ├─ TrainFilterModel    (C++) QSortFilterProxyModel over TrainListModel: category
 │                            toggles + free-text search, sorted by train number.
@@ -89,12 +105,14 @@ main.cpp                    Bootstraps the QML engine, loads TrainsOnMap/Main.qm
     ├─ StationBoardPanel.qml Departure board for a clicked station
     ├─ Card.qml             Shared panel surface: radius, border, padding, shadow
     ├─ IconButton.qml       Shared icon-only button with tooltip and focus ring
+    ├─ CollapseButton.qml   IconButton with a chevron, for the collapsible cards
     ├─ ThinScrollBar.qml    Shared themed scrollbar
     ├─ ToggleRow.qml        Shared labelled switch, focusable with a focus ring
     ├─ Theme.qml            Singleton: light/dark/auto palette (incl. the train
     │                       marker palette + its dark branch) + map basemap style
     ├─ TypeScale.qml        Singleton: modular type scale (caption/body/subhead/title)
-    └─ AppIcon.qml          Canvas line-art icons (train / close / check), theme-tinted
+    └─ AppIcon.qml          Canvas line-art icons (train / close / refresh / chevron),
+                            theme-tinted
 ```
 
 C++ types are registered to QML via `QML_ELEMENT` under the `TrainsOnMap` module,
@@ -104,15 +122,19 @@ so `DigitrafficClient` and `TrackService` are instantiated declaratively in QML.
 
 | Data | Endpoint | Notes |
 |------|----------|-------|
-| Train positions (seed) | `GET https://rata.digitraffic.fi/api/v1/train-locations/latest/` | JSON array; `location` is a GeoJSON Point `[lon, lat]`, plus `speed`, `trainNumber`, `departureDate`, `timestamp`. Fetched once at startup. |
+| Train positions (seed) | `GET https://rata.digitraffic.fi/api/v1/train-locations/latest/` | JSON array; `location` is a GeoJSON Point `[lon, lat]`, plus `speed`, `trainNumber`, `departureDate`, `timestamp`. Fetched at startup, then every 60 s to resync and prune. |
 | Train positions (live) | `wss://rata.digitraffic.fi:443/mqtt`, topic `train-locations/#` | MQTT 3.1.1 over WebSocket (subprotocol `mqtt`, no credentials). Each PUBLISH payload is the same JSON shape as one REST element. |
-| Train type/category | `GET https://rata.digitraffic.fi/api/v1/live-trains` | `trainNumber` → `trainType` (`IC` / `S` / `PYO` / …) and `trainCategory` for marker colour; seeded at startup, refreshed every 5 min. |
+| Train type/category | `GET https://rata.digitraffic.fi/api/v1/live-trains` | `trainNumber` → `trainType` (`IC` / `S` / `PYO` / …) and `trainCategory` for marker colour, plus delays and routes. Polled every 60 s for changes (`?version=`), with a full snapshot every 5 min. |
 | Timetable (initial) | `GET https://rata.digitraffic.fi/api/v1/trains/{departureDate}/{trainNumber}` | Single-element array; `timeTableRows` are ARRIVAL/DEPARTURE entries with `scheduledTime`, `liveEstimateTime`, `actualTime`, `differenceInMinutes`, `commercialStop`, `commercialTrack`. |
 | Timetable (live) | `wss://rata.digitraffic.fi:443/mqtt`, topic `trains/<date>/<number>/#` | Subscribed only while a train is selected; each PUBLISH is the full running-train object, re-applied to the open panel. |
 | Station names | `GET https://rata.digitraffic.fi/api/v1/metadata/stations` | Maps `stationShortCode` → `stationName`; fetched once and cached. |
+| Delay causes | `GET https://rata.digitraffic.fi/api/v1/metadata/cause-category-codes` and `…/detailed-cause-category-codes` | Cause code → Finnish name; fetched once and cached. |
+| Carriages | `GET https://rata.digitraffic.fi/api/v1/compositions/{departureDate}/{trainNumber}` | Fetched when a train is selected; a 404 means no stock data. |
+| Station board | `GET https://rata.digitraffic.fi/api/v1/live-trains/station/{code}` | Fetched when a station is clicked, then every 45 s while the board is open. |
+| Weather | `GET https://opendata.fmi.fi/wfs` | FMI open data, not Digitraffic. Every 10 min, only while the overlay is on. |
 | Track geometry (baked) | `GET https://rata.digitraffic.fi/infra-api/latest/raiteet.geojson?bbox=…` — **build time only** | GeoJSON FeatureCollection of LineString/MultiLineString in **EPSG:3067**. The full network is 10+ MB, so `scripts/bake_rails.py` tiles the national extent in EPSG:3067, merges/de-dupes features by `tunniste`, and commits the compressed `rails.geojson.qz` blob the app embeds. **Not fetched at runtime** — loaded once at startup. |
 
-Every REST request — and the MQTT WebSocket handshake — sends a `Digitraffic-User`
+Every Digitraffic request — and the MQTT WebSocket handshake — sends a `Digitraffic-User`
 header identifying this client, as
 [Digitraffic asks](https://www.digitraffic.fi/ohjeet/). It comes from one shared
 constant, `digitraffic::kUserAgent` in [`src/DigitrafficFormat.h`](src/DigitrafficFormat.h);
@@ -130,8 +152,10 @@ metres, *not* WGS84 — and interprets the `bbox` parameter in that same CRS. Th
 bbox tiling and forward projection now happen offline in `scripts/bake_rails.py`,
 and the baked blob keeps its coordinates in EPSG:3067. So at runtime the app only:
 
-- inverse-projects every baked coordinate back to WGS84 for the map, once at
+- inverse-projects every baked coordinate back to WGS84 for map matching, once at
   startup while parsing the blob ([`RailGraph::loadFromJson`](src/RailGraph.cpp)).
+
+The map itself draws `rails.wgs84.geojson`, a WGS84 copy from the same bake.
 
 The transform lives in [`src/Projection.h`](src/Projection.h) (Snyder Transverse
 Mercator, sub-metre accurate; ETRS89 ≈ WGS84 here). Train positions, by contrast,
@@ -163,15 +187,16 @@ works in a local metric frame (no full EPSG:3067 round-trip per fix).
   every compare reads uncached over PCIe. On an RX 6900 XT (2026-12-04) that
   kept Qt's render thread at ~95% of a core and made zooming and selecting
   trains lag. Removing the compare in a local MapLibre build brought it down to
-  ~7% and made Vulkan smooth. The bug is still on MapLibre's `main` and not yet
-  reported upstream, so OpenGL stays the default until it is fixed. Vulkan is
+  ~7% and made Vulkan smooth. It is reported as
+  [maplibre-native#5201](https://github.com/maplibre/maplibre-native/issues/5201);
+  OpenGL stays the default until a fix ships. Vulkan is
   smooth on Linux (Mesa RADV) on the same card. `Windows-Vulkan` needs the
   [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) and MapLibre
   configured with
   `-DVulkan_INCLUDE_DIR=<mlq>/vendor/maplibre-native/vendor/Vulkan-Headers/include`.
   Without that, it crashes on the first render
   ([details](docs/upstream-issue-maplibre-vulkan-headers.md)).
-- **CMake ≥ 3.21**, **Ninja**, and a C++17 compiler (MSVC 2022 or the bundled
+- **CMake ≥ 3.22**, **Ninja**, and a C++17 compiler (MSVC 2022 or the bundled
   llvm-mingw / MinGW on Windows; GCC or Clang on Linux/macOS).
 
 > Qt Location is an optional component in the Qt installer — make sure
@@ -196,6 +221,8 @@ On Windows the **`windows-llvm`** preset (Qt's bundled llvm-mingw Clang + `lld`,
 Release) is the recommended default; `windows-msvc` (VS 2022) is also supported.
 The `windows-llvm` and `windows-msvc` presets build **Release**; the Linux/macOS
 presets build **Debug** (override with `-DCMAKE_BUILD_TYPE=…` if needed).
+`windows-llvm-qt612` is `windows-llvm` with the Qt path pinned to
+`D:/Qt/6.12.1/llvm-mingw_64`; edit it if your kit lives somewhere else.
 
 ### Tests only
 
@@ -378,11 +405,6 @@ cmake --build --preset windows-llvm        # Release
 ./build/windows-llvm/bin/TrainsOnMap.exe
 ```
 
-> ✅ Verified on Windows 11 with Qt 6.11.1 (2026-06-15): the MSVC preset
-> (VS 2022 Build Tools v17.14), the LLVM/Clang preset (llvm-mingw Clang 17 +
-> `lld` + Ninja), and a MinGW kit (Qt's bundled GCC 13 + Ninja) all configure
-> and build clean.
-
 > MapLibre must be built with the same llvm-mingw toolchain: MinGW and MSVC
 > DLLs do not mix. Upstream's `Windows-OpenGL` preset works unmodified with
 > `QT_ROOT_DIR` set to the `llvm-mingw_64` kit, `CC=clang`, `CXX=clang++`, and the
@@ -408,42 +430,42 @@ cmake --build --preset windows-llvm        # Release
 
 ### Qt Creator
 
-Open `CMakeLists.txt` (or the presets) as a project, pick a Qt 6.5+ kit with the
+Open `CMakeLists.txt` (or the presets) as a project, pick a Qt 6.12+ kit with the
 matching compiler, and Run.
 
 ## Configuration knobs
 
 - **Live stream:** `DigitrafficMqttClient { active: true }` in `Main.qml` — set
-  `false` to disable MQTT and rely on the REST seed (or wire up polling).
+  `false` to disable MQTT and rely on the 60 s REST resync.
 - **Appearance & basemap:** the **Auto / Light / Dark** toggle in the sidebar sets
   `Theme.mode`, which resolves `Theme.isDark`. The map style and every overlay
   colour follow it: overlay colours are palette tokens in `Theme.qml`, and the
   basemap is `resources/styles/{positron,dark-matter}.json` (local copies of
-  CARTO's styles, loaded as `asset://styles/…` from next to the executable). A
-  theme flip rebuilds the map, since the plugin reads its style only at
-  construction. The rails are a MapLibre layer declared in `Main.qml`; a paint
+  CARTO's styles, loaded as `asset://styles/…` from next to the executable). Both
+  styles are registered at startup, and a theme flip switches the map's
+  `activeMapType`. The rails are a MapLibre layer declared in `Main.qml`; a paint
   binding there must forward `paintUpdated` to `updateNotify()` or runtime
   changes never reach the map. Background:
   [`docs/vector-basemap-exploration.md`](docs/vector-basemap-exploration.md).
 - **Reduced motion:** `Theme.reducedMotion` (persisted via `QtCore.Settings`,
-  category `Appearance`) — when `true`, non-essential animation (the LIVE pulse)
-  is skipped. Type scale lives in `TypeScale.qml`: the plain roles
-  (`caption`/`body`/…) size map-space text, and a `panel*` family at 0.75×
-  sizes the overlay panels and train marker badges.
-- **Train colours:** the type/category→colour map is in `TrainMarker.qml`
-  (`colorFor()`); tweak the hex values or add train types there.
+  category `Appearance`) — when `true`, non-essential animation (LIVE pulse,
+  marker glide, panel slide and fade) is skipped.
+- **Text sizes:** four roles in `TypeScale.qml` (`caption`/`body`/`subhead`/`title`),
+  shared by the panels and the map labels.
+- **Train colours:** the type/category→colour map is in `Theme.qml`
+  (`trainColorFor()`), with a light and a dark branch; tweak the hex values or add train types there.
 - **Marker labels:** `labelsVisible` on the `TrainMarker` delegate in `Main.qml`
   drops to dots-only below zoom 8, **and** whenever another train sits within
-  ~30 px on screen (`nearestNeighborMeters` vs. `map.metersPerPixel()`) — the
+  ~30 px on screen (`nearestNeighborMeters` vs. `map.labelRadiusEqMeters`) — the
   latter declutters a busy terminus like Helsinki even when zoomed in enough
   for labels elsewhere. Marker text renders via `Text.NativeRendering` (crisper
   than the GPU distance-field default at this small a size).
-- **Start region:** the `mapLoader` `savedCenterLat` / `savedCenterLon` /
-  `savedZoom` properties in `Main.qml` (the view is restored from these and
-  preserved across a theme-driven map reload).
-- **Rail geometry:** shipped pre-baked and offline in `resources/rails.geojson.qz`
-  (no network fetch). Re-generate with `python3 scripts/bake_rails.py` when the
-  rail topology changes; `TrackService` filters it to the viewport in memory.
+- **Start region:** `center` and `zoomLevel` in the map's `Component.onCompleted`
+  in `Main.qml`.
+- **Rail geometry:** shipped pre-baked and offline (no network fetch):
+  `resources/rails.geojson.qz` for map matching, `resources/rails.wgs84.geojson`
+  for drawing. Re-generate both with `python3 scripts/bake_rails.py` when the rail
+  topology changes.
 
 ## Ideas for next steps
 

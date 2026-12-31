@@ -138,7 +138,7 @@ the resolved-polyline cache and delegates to `RailGraph::projectOntoRoute` with
 the carried chainage and advance. Returns an empty (off-route) match when the
 route isn't resolved yet, so the caller falls back to Tier-1.
 
-#### void precomputeRoutes(const QVector<QVector<QString>> &routes)
+#### void precomputeRoutes(const QVector<QStringList> &routes)
 
 Stashes the latest requested route set and kicks an off-GUI-thread resolve +
 cache. Routes are static per run, so this dedupes identical routes by `routeKey`,

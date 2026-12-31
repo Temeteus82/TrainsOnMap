@@ -115,10 +115,10 @@ parse packets), and `dispatchPacket` (handle CONNACK/SUBACK/PUBLISH/PINGRESP).
 ## 11. Ownership and Lifecycle
 
 Parent-owned `QObject` (owned by the QML engine in `Main.qml`). The `QWebSocket`
-is constructed with `this` as parent. The two `QTimer`s (keep-alive ping and
-reconnect) are value members. The **destructor** sends an MQTT DISCONNECT and
+is constructed with `this` as parent. The three `QTimer`s (keep-alive ping,
+reconnect and handshake deadline) are value members. The **destructor** sends an MQTT DISCONNECT and
 closes the socket if still connected, for a clean broker teardown. The `model` is
-**not owned** — it belongs to `DigitrafficClient`.
+**not owned** — it belongs to `DigitrafficClient` and is held in a `QPointer`.
 
 ## 12. Thread Safety
 
@@ -161,7 +161,9 @@ subscription.
   boundaries, so incoming bytes are buffered and parsed into as many complete
   packets as are available. A frame implausibly larger than 1 MiB is treated as a
   corrupt/out-of-sync stream: the buffer is dropped and the socket closed to force
-  a clean reconnect rather than buffering toward the protocol ceiling.
+  a clean reconnect rather than buffering toward the protocol ceiling. WebSocket
+  frames and messages are capped at 4 MiB, because `QWebSocket` buffers a whole
+  message before the packet check can see it.
 - **Reconnection:** while `active`, a drop schedules a reconnect after 5 s,
   doubling per failed attempt up to 2 min and resetting once the
   `train-locations/#` subscription is acknowledged. A connection is also dropped

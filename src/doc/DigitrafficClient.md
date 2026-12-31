@@ -12,8 +12,8 @@ positions, and feeds them into a `TrainListModel` (which it owns and exposes via
 its `model` property). On the same cycle it refreshes per-train *metadata* from
 `/live-trains` — train type/category/line (for marker colour and labels), running
 status (for the marker status ring) and scheduled routes (for Tier-2 matching) —
-and, once at startup, loads station coordinates so a parked off-network train can
-be pinned to the station it's booked at.
+and, once at startup, loads the stations and the delay-cause names. Station
+coordinates let a parked off-network train be pinned to the station it's booked at.
 
 REST is the bootstrap-and-prune authority; it runs slowly (a 60 s resync) because
 MQTT keeps positions fresh between cycles.
@@ -23,7 +23,8 @@ MQTT keeps positions fresh between cycles.
 - **Declared in QML** (`Main.qml`) as `DigitrafficClient { id: trainClient;
   active: true; matcher: trackService }`. Its `model` is shared with
   `DigitrafficMqttClient` and bound to a train `MapItemView`.
-- **Owns:** a `QNetworkAccessManager`, a `TrainListModel` (child), and a
+- **Owns:** a `QNetworkAccessManager` (unless one is passed to the constructor, as
+  the tests do), a `TrainListModel` and a `StationListModel` (children), and a
   `QTimer` resync clock.
 - **Holds (not owned):** a `TrackService *matcher`.
 - **Qt modules:** Qt6::Core (`QObject`, `QTimer`, `QDateTime`, `QHash`),
@@ -38,8 +39,8 @@ MQTT keeps positions fresh between cycles.
 
 `DigitrafficClient : public QObject`. From `QObject` it gets the meta-object
 system (signals/slots, properties) and parent-based ownership. Its role is the
-REST polling controller: it owns the position model and orchestrates the three
-Digitraffic REST calls (positions, live-trains metadata, station metadata),
+REST polling controller: it owns the position model and orchestrates the
+Digitraffic REST calls (positions, live-trains metadata, station and cause names),
 mapping their JSON onto the model and the matcher.
 
 ## 4. Q_PROPERTY Declarations
@@ -47,8 +48,11 @@ mapping their JSON onto the model and the matcher.
 | Property | Type | READ | WRITE | NOTIFY | Description |
 |----------|------|------|-------|--------|-------------|
 | `model` | `TrainListModel *` | `model` | — | — (`CONSTANT`) | The live-train list model, owned by the client. Read-only. |
+| `stations` | `StationListModel *` | `stations` | — | — (`CONSTANT`) | Passenger stations for the map's clickable dots. Read-only. |
 | `active` | `bool` | `isActive` | `setActive` | `activeChanged` | When set true, fetches immediately and starts the resync timer; false stops polling. |
 | `status` | `QString` | `status` | — | `statusChanged` | Human-readable status (e.g. "Fetching train positions…", "123 trains • updated 14:05:09"). Read-only. |
+| `loading` | `bool` | `isLoading` | — | `loadingChanged` | True while a `refresh()` round trip (positions and categories) is in flight. Read-only. |
+| `punctuality` | `QString` | `punctuality` | — | `punctualityChanged` | Share of trains under 5 min late per category, from the `/live-trains` data. Empty until it first lands. Read-only. |
 | `matcher` | `TrackService *` | `matcher` | `setMatcher` | `matcherChanged` | Optional rail-network matcher; when set, the model snaps and flags incoming GPS fixes against the track geometry. |
 
 ## 5. Enumerations
@@ -69,9 +73,25 @@ Emitted when the `active` property flips.
 
 Emitted when the `status` string changes.
 
+#### void loadingChanged()
+
+Emitted when `loading` flips, once per round trip.
+
+#### void punctualityChanged()
+
+Emitted when the `punctuality` summary changes.
+
 #### void matcherChanged()
 
 Emitted when the `matcher` is (re)assigned.
+
+#### void stationNamesChanged()
+
+Emitted when the station names have loaded.
+
+#### void causeCategoryNamesChanged()
+
+Emitted when either delay-cause name table has loaded.
 
 ## 8. Public Slots and Q_INVOKABLE Methods
 
@@ -80,7 +100,7 @@ Emitted when the `matcher` is (re)assigned.
 Fetches the latest positions once, immediately (issues the `train-locations/latest`
 GET and sets the status to "Fetching…"). Also calls `refreshCategories()` so
 marker colours/statuses/routes are seeded alongside the position snapshot. Bound
-to the resync timer and to the InfoPanel's "Refresh" button.
+to the resync timer and to the InfoPanel's Refresh button.
 
 #### void refreshCategories()
 
@@ -110,6 +130,12 @@ Getter/setter for the optional matcher. The setter also forwards the matcher to
 the model (`TrainListModel::setMatcher`) so both the REST and shared MQTT paths
 snap through it.
 
+#### stationNames() / causeCategoryNames() / detailedCauseCategoryNames() const
+
+Code → display name maps, fetched once per launch and shared with
+`TrainDetailsService` and `StationBoardService` through `FleetMetadata`. Empty until
+the matching fetch lands.
+
 ## 10. Protected Virtual Methods / Event Handlers
 
 None overridden. Private helpers do the JSON work: `handleReply` (positions),
@@ -122,11 +148,11 @@ shared with `TrainDetailsService`; `stationNamesChanged` fires when it lands.
 ## 11. Ownership and Lifecycle
 
 Parent-owned `QObject` (owned by the QML engine when declared in `Main.qml`). The
-`QNetworkAccessManager` and `TrainListModel` are constructed with `this` as
-parent, so Qt destroys them with the client. The `QTimer m_timer` is a value
+`QNetworkAccessManager` (when not passed in) and the two models are constructed
+with `this` as parent, so Qt destroys them with the client. The `QTimer m_timer` is a value
 member. Each `QNetworkReply` is `deleteLater()`-d in its finished handler. The
-`TrackService *m_matcher` is **not owned** — it is a reference to a sibling object
-declared in QML.
+matcher is **not owned**: `m_matcher` is a `QPointer` to a sibling object declared
+in QML.
 
 ## 12. Thread Safety
 
@@ -138,8 +164,8 @@ single-threaded use.
 ## 13. QML Exposure
 
 Registered with `QML_ELEMENT` (module `TrainsOnMap` 1.0), so QML can write
-`DigitrafficClient {}`. From QML the app binds `active`, `matcher` and reads
-`model`/`status`, and calls `refresh()`.
+`DigitrafficClient {}`. From QML the app binds `active`, `matcher`, reads
+`model`/`stations`/`status`/`loading`/`punctuality`, and calls `refresh()`.
 
 ## 14. Inter-Class Interactions
 
@@ -155,7 +181,7 @@ Registered with `QML_ELEMENT` (module `TrainsOnMap` 1.0), so QML can write
 
 ## 15. External Communication
 
-**Outbound HTTPS (REST), GUI-thread async.** Three Digitraffic endpoints
+**Outbound HTTPS (REST), GUI-thread async.** Five Digitraffic endpoints
 (`https://rata.digitraffic.fi`):
 
 - `GET /api/v1/train-locations/latest/` — the full position snapshot, parsed as a
@@ -165,9 +191,15 @@ Registered with `QML_ELEMENT` (module `TrainsOnMap` 1.0), so QML can write
 - `GET /api/v1/metadata/stations` — station short-code → coordinate (for the
   model) and → name (exposed via `stationNames()` and consumed by
   `TrainDetailsService`), fetched once at startup.
+- `GET /api/v1/metadata/cause-category-codes` and
+  `GET /api/v1/metadata/detailed-cause-category-codes` — delay-cause code → Finnish
+  name, fetched once at startup.
+
+A failed metadata fetch is retried on the resync timer, with the gap doubling up to
+8 cycles, and `status` names what is missing until it lands.
 
 Every request sends a `Digitraffic-User` identification header
-(`TrainsOnMap/0.1 (Qt6 scaffolding)` — replace with your own app id). The transfer
+(`digitraffic::kUserAgent`, with the version from `PROJECT_VERSION`). The transfer
 timeout is 15 s so a stalled request aborts rather than leaving the status stuck.
 `Accept-Encoding` is deliberately **not** set by hand so Qt 6 can transparently
 inflate gzip. Network/parse errors set an error status but otherwise leave the
