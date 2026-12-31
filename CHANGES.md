@@ -8,6 +8,15 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Stale delay forecasts in the open timetable (2026-12-31)
+
+### 🐛 Bug fixes
+- [x] A live update that changed only a stop's delay forecast didn't repaint it, so
+      the panel kept showing the old one. `TimetableModel` now compares the
+      forecast too; `tst_timetablemodel` covers it.
+
+---
+
 ## UI polish (2026-12-30)
 
 All three steps of docs/ui-polish-plan.md.

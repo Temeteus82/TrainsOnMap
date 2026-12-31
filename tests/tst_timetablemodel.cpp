@@ -223,6 +223,16 @@ private slots:
         QCOMPARE(model.data(model.index(1, 0), roleFor(model, "estimatedArrival")).toString(),
                  QStringLiteral("12:07"));
 
+        // Only the forecast moved: still a visible change, so it must repaint.
+        rows = { stopAt("HKI"), stopAt("PSL"), stopAt("TPE") };
+        rows[1].estimatedArrival = QStringLiteral("12:07");
+        rows[2].delayForecast = { 0.1, 0.6, 0.2, 0.05, 0.05 };
+        model.setStops(std::move(rows));
+        QCOMPARE(resetSpy.count(), 0);
+        QCOMPARE(dataSpy.count(), 2);
+        QCOMPARE(dataSpy.at(1).at(0).toModelIndex().row(), 2);
+        QCOMPARE(dataSpy.at(1).at(1).toModelIndex().row(), 2);
+
         // Different station sequence (new selection): the reset path.
         model.setStops({ stopAt("HKI"), stopAt("TKU") });
         QCOMPARE(resetSpy.count(), 1);
