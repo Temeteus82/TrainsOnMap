@@ -16,8 +16,8 @@ struct StationBoardRow {
     Q_GADGET
     Q_PROPERTY(QString trainLabel MEMBER trainLabel)     ///< "IC 55", "R", …
     Q_PROPERTY(QString destination MEMBER destination)   ///< final-stop name
-    Q_PROPERTY(QString timeText MEMBER timeText)         ///< scheduled "HH:mm"
-    Q_PROPERTY(QString estimateText MEMBER estimateText) ///< live "HH:mm" if it differs, else ""
+    Q_PROPERTY(QString timeText MEMBER timeText)         ///< scheduled local clock time (system locale)
+    Q_PROPERTY(QString estimateText MEMBER estimateText) ///< live clock time if it differs, else ""
     Q_PROPERTY(QString track MEMBER track)               ///< commercial track, may be ""
     Q_PROPERTY(int delayMinutes MEMBER delayMinutes)
     Q_PROPERTY(bool cancelled MEMBER cancelled)

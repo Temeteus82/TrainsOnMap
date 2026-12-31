@@ -2,8 +2,9 @@
 
 ## A. Overview
 
-Header-only presentation helpers for the Digitraffic timetable fields that reach
-the UI as strings. Two services render the same API data in different panels —
+Header-only helpers shared by the Digitraffic clients: presentation of timetable
+fields that reach the UI as strings, plus the common request constants, input checks
+and JSON parsing. The presentation half came first. Two services render the same API data in different panels —
 `StationBoardService` (the station departure board) and `TrainDetailsService`
 (the per-train timetable) — and both need the same two conversions:
 
@@ -16,7 +17,7 @@ Both services originally carried a private copy of each in their `.cpp`
 anonymous namespace, and the copies drifted (see §D). This header is the single
 definition; the services call into it and hold no formatting logic of their own.
 
-Pure QtCore — no Qt Quick, no networking, no model types — so it is unit-tested
+Pure QtCore — no Qt Quick, no requests, no model types — so it is unit-tested
 directly (`tests/tst_digitrafficformat.cpp`, ctest target `digitrafficformat`).
 
 ## B. Namespaces
@@ -26,6 +27,19 @@ directly (`tests/tst_digitrafficformat.cpp`, ctest target `digitrafficformat`).
 `inline`; there is no state and no corresponding `.cpp`.
 
 ## C. Functions
+
+#### Constants, checks and parsing
+
+| Name | Description |
+|------|-------------|
+| `kUserAgent` | The `Digitraffic-User` value, versioned from `PROJECT_VERSION`. |
+| `kRequestTimeout` | 15 s transfer timeout for the Digitraffic REST clients. FMI has its own, longer one. |
+| `inFinlandBox(lat, lon)` | Rejects coordinates outside Finland, such as the valid-looking (0, 0) a malformed value parses to. |
+| `isStationShortCode(code)` | True for 1–8 letters or digits. Checked before a code goes into a URL path. |
+| `isDepartureDate(s)` | True for a strict `yyyy-MM-dd`. Checked before a date goes into a URL path or an MQTT topic. |
+| `bestKnownTime(row)` | The row's `actualTime`, else its `liveEstimateTime`, else empty. |
+| `parseArray(body, context)` / `parseObject(body, context)` | Parse a JSON body; log a warning naming `context` and return nothing on failure. An empty array is a success. |
+| `stationLabel(names, code, fallback)` | Station name, else `fallback`, else the code. |
 
 #### QDateTime parseIso(const QString &iso)
 
@@ -86,9 +100,9 @@ the next change to either conversion cannot land in only one panel.
 
 ## E. Dependencies
 
-`QDateTime`, `QHash`, `QString` — QtCore only.
+`QDateTime`, `QHash`, `QJson*`, `QLocale`, `QString` — QtCore only.
 
-Consumed by `StationBoardService.cpp` and `TrainDetailsService.cpp`. Listed in
+Used by all the network clients, `TrainListModel.h` and `FleetMetadata.h`. Listed in
 `CMakeLists.txt` alongside `Projection.h` / `MqttCodec.h` so it shows up in IDE
 project trees.
 

@@ -69,7 +69,7 @@ columns — exactly as `TimetableModel` does for `TimetableStop`.
 
 #### void countChanged()
 
-Emitted when the number of vehicles changes (on `setVehicles`/`clear`).
+Emitted on every model reset (`setVehicles`/`clear`), row insert or row removal.
 
 ## 8. Public Slots and Q_INVOKABLE Methods
 

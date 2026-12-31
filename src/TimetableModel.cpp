@@ -19,7 +19,8 @@ static bool sameVisible(const TimetableStop &a, const TimetableStop &b)
         && a.stopping == b.stopping
         && a.passed == b.passed
         && a.isNext == b.isNext
-        && a.causeText == b.causeText;
+        && a.causeText == b.causeText
+        && a.delayForecast == b.delayForecast;
 }
 
 // Pass a pointer to the member container so QRangeModel operates on it in place;

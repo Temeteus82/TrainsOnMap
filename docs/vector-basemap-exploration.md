@@ -1,6 +1,12 @@
 # Vector basemap exploration (2026-09-08)
 
-> **Status: blocked upstream, no code changed.** The decision was taken to move
+> **Outcome: shipped.** The app now uses the MapLibre vector basemap on Linux,
+> Windows and macOS, and the Esri raster tiles are gone. The rest of this document
+> records the exploration; its recommendations and `Main.qml` line references
+> describe the app before the switch. For the current setup see the
+> [README](../README.md).
+>
+> **Status in September: blocked upstream, no code changed.** The decision was taken to move
 > the basemap from Esri raster tiles to CARTO vector tiles. The tile source and
 > its licensing check out; the *renderer* does not. `maplibre-native-qt` v4.0.0
 > (unreleased) builds against our Qt 6.11.2 and its QtLocation plugin loads and

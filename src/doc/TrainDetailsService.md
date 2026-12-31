@@ -23,14 +23,16 @@ plus a set of header properties (title, subtitle, cancelled flag, route stations
   a `TrainMarker` click; its properties/models feed `TrainDetailPanel`.
   `hasSelection` gates the detail-panel `Loader` and the map's Tier-2 debug
   overlay.
-- **Owns:** a `QNetworkAccessManager`, a `TimetableModel` and a
-  `CompositionModel` (all children).
-- **Holds (not owned):** a `DigitrafficMqttClient *stream` and a
-  `DigitrafficClient *fleet` (station-name source).
+- **Owns:** a `QNetworkAccessManager` (unless one is passed to the constructor, as
+  the tests do), a `TimetableModel` and a `CompositionModel` (children), and a
+  `DelayPredictor`.
+- **Holds (not owned, `QPointer`):** a `DigitrafficMqttClient *stream` and a
+  `DigitrafficClient *fleet` (source of station and delay-cause names).
 - **Qt modules:** Qt6::Core, Qt6::Network, Qt6::Qml (`QML_ELEMENT`).
 - **Project-internal dependencies:** `TimetableModel` (+ `TimetableStop`),
   `CompositionModel` (+ `CompositionVehicle`), `DigitrafficMqttClient` (live
-  stream), `DigitrafficClient` (station names),
+  stream), `DigitrafficClient` and `FleetMetadata`
+  (station and cause names), `DelayPredictor` (forecasts),
   `RailGraph::canonicalRouteCodes` (route-key canonicalisation).
 
 ## 3. Class Hierarchy and Role
@@ -49,7 +51,7 @@ and its header properties.
 | `composition` | `CompositionModel *` | `composition` | — | — (`CONSTANT`) | The carriage-order model. Read-only. |
 | `hasComposition` | `bool` | `hasComposition` | — | `compositionChanged` | True when a consist was resolved for the selection. Read-only. |
 | `compositionSummary` | `QString` | `compositionSummary` | — | `compositionChanged` | e.g. "6 cars · 178 m · max 200 km/h". Read-only. |
-| `compositionLeg` | `QString` | `compositionLeg` | — | `compositionChanged` | Departure-section leg, resolved to names, e.g. "Helsinki → Joensuu". Read-only. |
+| `compositionLeg` | `QString` | `compositionLeg` | — | `compositionChanged` | The leg the shown consist covers, resolved to names, e.g. "Helsinki → Joensuu". Read-only. |
 | `compositionSectionCount` | `int` | `compositionSectionCount` | — | `compositionChanged` | Number of journey sections; > 1 when the consist changes en route. Read-only. |
 | `hasSelection` | `bool` | `hasSelection` | — | `selectionChanged` | True while a train is selected. Read-only. |
 | `loading` | `bool` | `isLoading` | — | `loadingChanged` | True while the timetable request is in flight. Read-only. |
@@ -62,6 +64,7 @@ and its header properties.
 | `routeStations` | `QStringList` | `routeStations` | — | `routeStationsChanged` | Ordered station short codes of the selection, canonicalised to match `TrackService.routePolyline`'s route key. Read-only. |
 | `stream` | `DigitrafficMqttClient *` | `stream` | `setStream` | `streamChanged` | The MQTT client used to stream live updates for the selected train. |
 | `fleet` | `DigitrafficClient *` | `fleet` | `setFleet` | `fleetChanged` | Source of the station code → name map (its one-shot `/metadata/stations` fetch), so the endpoint isn't fetched twice at startup. |
+| `forecastAvailable` | `bool` | `forecastAvailable` | — | — (`CONSTANT`) | True when a delay model is loaded, so upcoming stops can carry a `delayForecast`. Read-only. |
 
 ## 5. Enumerations
 
@@ -125,8 +128,13 @@ topic. No-op when nothing is selected.
 The property getters listed in section 4 (`model()`, `composition()`,
 `hasComposition()`, `compositionSummary()`, `compositionLeg()`,
 `compositionSectionCount()`, `hasSelection()`, `isLoading()`, `status()`,
-`title()`, `subtitle()`, `trainNumber()`, `departureDate()`, `cancelled()`),
-plus:
+`title()`, `subtitle()`, `trainNumber()`, `departureDate()`, `cancelled()`,
+`forecastAvailable()`), plus:
+
+#### static void applyForecasts(QVector<TimetableStop> &stops, const DelayPredictor &predictor, const QString &trainCategory, const QString &trainType)
+
+Fills `delayForecast` on every upcoming booked, non-cancelled stop and clears it
+everywhere else. See [DelayPredictor](DelayPredictor.md), section 5.
 
 #### QStringList routeStations() const
 
@@ -143,18 +151,21 @@ one's `trainMessage` signal to `onStreamTrainMessage`, and emits `streamChanged`
 #### void setFleet(DigitrafficClient *fleet)
 
 Assigns the station-name source. Disconnects from any previous fleet, connects the
-new one's `stationNamesChanged` to `onStationNames`, pulls the current map
+new one's `stationNamesChanged` to `onStationNames` and `causeCategoryNamesChanged` to
+`onCauseCategoryNames`, pulls the current maps
 immediately (the names may have loaded before the wiring), and emits
 `fleetChanged`. Until a fleet is set (or its fetch lands), station labels fall
 back to the raw short codes.
 
 ## 10. Protected Virtual Methods / Event Handlers
 
-None overridden. Private helpers: `onStationNames` (pull the fleet's name map),
+None overridden. Private helpers: `onStationNames`/`onCauseCategoryNames`
+(re-resolve the stops when names land),
 `handleTrain`/`applyTrainObject` (timetable header + stops),
 `fetchComposition`/`handleComposition`/`clearComposition` (carriage strip),
-`onStreamTrainMessage` (live MQTT update), `rebuildStops` (re-resolve names and
-push to the model), and `setLoading`/`setStatus`. Station names and delay causes
+`updateCompositionSection` (switch to the consist of the leg the train is on),
+`onStreamTrainMessage` (live MQTT update), `rebuildStops` (re-resolve names,
+apply forecasts and push to the model), and `setLoading`/`setStatus`. Station names and delay causes
 are resolved through the `FleetMetadata` member, not a private copy of the maps.
 
 ## 11. Ownership and Lifecycle
@@ -162,9 +173,9 @@ are resolved through the `FleetMetadata` member, not a private copy of the maps.
 Parent-owned `QObject` (owned by the QML engine in `Main.qml`). The
 `QNetworkAccessManager`, `TimetableModel` and `CompositionModel` are constructed
 with `this` as parent, so Qt destroys them with the service. Each `QNetworkReply`
-is `deleteLater()`-d in its handler; a composition reply is additionally tagged
-with the run it was issued for and dropped if the selection has since changed (so a
-slow reply can't overwrite the consist now on screen). The `DigitrafficMqttClient
+is `deleteLater()`-d in its handler. Timetable and composition replies carry the
+number of the `show()` call that issued them and are dropped if the selection has
+changed since, so a slow reply can't overwrite what is on screen. The `DigitrafficMqttClient
 *m_stream` and `DigitrafficClient *m_fleet` are **not owned** — their setters
 carefully disconnect the old object before swapping.
 

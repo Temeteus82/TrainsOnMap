@@ -86,8 +86,8 @@ boundary:
 `running` (bool, `runningCurrently`), `known` (bool, false until `/live-trains`
 has reported the train).
 
-`TrainRoute` — scheduled path: `codes` (`QVector<QString>` ordered station codes)
-and `commercialTrack` (`QHash<QString,QString>` per-stop platform).
+`TrainRoute` — scheduled path: `codes` (`QStringList` of ordered station codes),
+`key` (the prebuilt `RailGraph::routeKey`, may be empty) and `commercialTrack` (`QHash<QString,QString>` per-stop platform).
 
 `TrainKey` — the composite identity `(departureDate, trainNumber)`. Train numbers
 are reused daily and the same number can run under two dates at once, so every
@@ -141,7 +141,8 @@ cadence) and garbage-collects bearing history down to live trains.
 #### void upsertTrain(const TrainPosition &train)
 
 Inserts or updates a single train in place (the MQTT path) via `applyOne`; only
-the changed row is touched.
+the changed row is touched. At most once a minute it also drops rows with no fix for
+6 hours, so old trains don't pile up while REST is down.
 
 #### void setTrainMetadata(const QHash<TrainKey, TrainMeta> &metadata)
 
@@ -150,6 +151,11 @@ Supplies type, category, commuter line and running status per train (from
 ringed by status; only rows that changed repaint (`dataChanged` over
 `CategoryRole`, `TrainTypeRole`, `CommuterLineRole`, `RingStateRole`,
 `DelayMinutesRole`).
+
+#### void refreshRingStates()
+
+Re-evaluates every row's status ring and repaints the ones that changed. A ring turns
+stale with time alone, so `DigitrafficClient` also calls this when a poll fails.
 
 #### void setMatcher(const TrackService *matcher)
 
@@ -189,8 +195,8 @@ From `QAbstractItemModel`. Maps each `Role` to the QML name the delegate binds
 ## 11. Ownership and Lifecycle
 
 Parent-owned `QObject`: constructed by `DigitrafficClient` with the client as
-parent, so it is destroyed with the client. The model holds a **non-owning** `const
-TrackService *m_matcher`. All other state
+parent, so it is destroyed with the client. The model holds a **non-owning**
+`QPointer<const TrackService>`. All other state
 (rows, index/bearing/metadata/route hashes, station coords) is owned by value.
 Although declared `QML_ELEMENT`, it is `QML_UNCREATABLE` — QML obtains the single
 instance via `DigitrafficClient.model`, never by constructing it.

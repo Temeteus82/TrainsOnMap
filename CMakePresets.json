@@ -1,11 +1,11 @@
 {
   "version": 3,
-  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
   "configurePresets": [
     {
       "name": "linux-clang",
       "displayName": "Linux (Clang)",
-      "description": "Clang + Ninja. Set CMAKE_PREFIX_PATH to your Qt kit (e.g. ~/Qt/6.12.0/gcc_64).",
+      "description": "Clang + Ninja. Set CMAKE_PREFIX_PATH to your Qt kit (e.g. ~/Qt/6.12.1/gcc_64).",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/linux-clang",
@@ -19,7 +19,7 @@
     {
       "name": "macos-clang",
       "displayName": "macOS (Clang)",
-      "description": "Apple Clang + Ninja. Set CMAKE_PREFIX_PATH to your Qt kit (e.g. ~/Qt/6.12.0/macos). Use the pinned macos-clang-qt612 preset to skip the env var. A Homebrew Qt (/opt/homebrew) also works, but the official kits are what the other presets use.",
+      "description": "Apple Clang + Ninja. Set CMAKE_PREFIX_PATH to your Qt kit (e.g. ~/Qt/6.12.1/macos). Use the pinned macos-clang-qt612 preset to skip the env var. A Homebrew Qt (/opt/homebrew) also works, but the official kits are what the other presets use.",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/macos-clang",
@@ -43,7 +43,7 @@
     {
       "name": "windows-msvc",
       "displayName": "Windows (MSVC 2022)",
-      "description": "MSVC 2022 (v143) via the Visual Studio generator. Set CMAKE_PREFIX_PATH to your Qt kit (e.g. D:/Qt/6.12.0/msvc2022_64). Only VS Build Tools is installed here, not the full IDE -- the Visual Studio generator drives Build Tools fine, so no extra setup is needed.",
+      "description": "MSVC 2022 (v143) via the Visual Studio generator. Set CMAKE_PREFIX_PATH to your Qt kit (e.g. D:/Qt/6.12.1/msvc2022_64). Only VS Build Tools is installed here, not the full IDE -- the Visual Studio generator drives Build Tools fine, so no extra setup is needed.",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
@@ -55,7 +55,7 @@
     {
       "name": "windows-llvm",
       "displayName": "Windows (LLVM/Clang, llvm-mingw)",
-      "description": "Clang + lld + Ninja using Qt's bundled llvm-mingw toolchain. Put the llvm-mingw bin (D:/Qt/Tools/llvm-mingw2217_64/bin) and Ninja (D:/Qt/Tools/Ninja) on PATH -- neither is on PATH by default -- and set CMAKE_PREFIX_PATH to the ABI-matching kit (e.g. D:/Qt/6.12.0/llvm-mingw_64) -- NOT the msvc kit. Use the pinned windows-llvm-qt612 preset to skip the env var.",
+      "description": "Clang + lld + Ninja using Qt's bundled llvm-mingw toolchain. Put the llvm-mingw bin (D:/Qt/Tools/llvm-mingw2217_64/bin) and Ninja (D:/Qt/Tools/Ninja) on PATH -- neither is on PATH by default -- and set CMAKE_PREFIX_PATH to the ABI-matching kit (e.g. D:/Qt/6.12.1/llvm-mingw_64) -- NOT the msvc kit. Use the pinned windows-llvm-qt612 preset to skip the env var.",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/windows-llvm",

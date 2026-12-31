@@ -48,7 +48,7 @@ MapQuickItem {
 
     // Live status ring (passenger trains only). Mirroring TrainSpotter, only the
     // late tiers ring the capsule: amber = 5–14 min late, red = 15+ min late.
-    // A "stale" train is greyed/dimmed instead of ringed.
+    // A "stale" train is a hollow grey capsule instead of ringed.
     readonly property bool stale: model.ringState === "stale"
     // Late tiers also carry a textual "+N min" badge so the state is legible
     // without relying on the ring colour alone (colour-blind safety).

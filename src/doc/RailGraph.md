@@ -26,9 +26,8 @@ chainage-parameterised polyline.
 - **Instantiated by:** `TrackService::loadNetwork()` creates a
   `std::shared_ptr<RailGraph>` on a worker thread and calls `loadFromJson()`.
   Also instantiated directly by `tests/tst_railgraph.cpp`.
-- **Built in CMake** into both the `TrainsOnMap` executable and the
-  `tst_railgraph` test target (which links only Qt6::Core, Qt6::Positioning,
-  Qt6::Test — proof of the class's narrow dependency surface).
+- **Built in CMake** into both the `TrainsOnMap` executable and
+  `trainsonmap_testcore`, the static library the tests link.
 - **Qt modules:** Qt6::Core (`QString`, `QHash`, `QVector`, `QStringList`,
   `QByteArray`, `QJsonDocument`) and Qt6::Positioning (`QGeoCoordinate`).
 - **Project-internal dependency:** `Projection.h` (`tm35fin`), used to project
@@ -153,9 +152,10 @@ limb. A windowed hit is trusted while the fix stays within 300 m of it
 (`kRouteReacquireMeters`, deliberately 2× the caller's 150 m snap-accept distance
 — a hysteresis margin, not the on-track gate). If the window misses, it
 re-acquires *forward only* (a train can only have advanced along its booked
-route) rather than doing an unconstrained global search, which avoids the
-"jump onto the wrong track at a tunnel" failure. With `prevChainage < 0` it scans
-the whole route. `offsetMeters` is the true geometric distance.
+route), which avoids the "jump onto the wrong track at a tunnel" failure. Only if
+nothing ahead is within 300 m either does it scan the whole route: the carried
+chainage can overshoot when the train stopped during a gap. With `prevChainage < 0`
+it scans the whole route. `offsetMeters` is the true geometric distance.
 
 #### QGeoCoordinate platformSnap(const QString &stationCode, const QString &commercialTrack, const QGeoCoordinate &fix, QString *chosenTunniste = nullptr) const
 
@@ -183,8 +183,8 @@ The station crosswalk, keyed by station short code.
 
 #### const QVector<Track> &tracks() const
 
-All parsed tracks, in network order. `TrackService` iterates this both to flatten
-render segments and to run Tier-1 nearest-track matching directly against the
+All parsed tracks, in network order. `TrackService` iterates this both to index
+the tracks' bounding boxes and to run Tier-1 nearest-track matching directly against the
 plain-`QGeoCoordinate` geometry.
 
 ## 10. Protected Virtual Methods / Event Handlers
@@ -216,8 +216,8 @@ None.
 
 ## 14. Inter-Class Interactions
 
-- **`TrackService`** owns the `RailGraph`, flattens its `tracks()` into render
-  segments, runs Tier-1 matching against `tracks()`, and calls `routePath` +
+- **`TrackService`** owns the `RailGraph`, indexes its `tracks()` in a spatial
+  grid, runs Tier-1 matching against `tracks()`, and calls `routePath` +
   `buildPolyline` (off-thread) and `projectOntoRoute` / `platformSnap` (Tier-2)
   through it.
 - **`DigitrafficClient`** calls the static `RailGraph::canonicalRouteCodes` to

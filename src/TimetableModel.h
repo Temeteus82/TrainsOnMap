@@ -12,7 +12,7 @@
 ///
 /// Declared as a Q_GADGET: QRangeModel (Qt 6.10+) reflects each Q_PROPERTY into
 /// a QML role named after the property, so this struct *is* the model's row
-/// schema — there is no hand-written data()/roleNames()/role enum. The two
+/// schema — there is no hand-written data()/roleNames()/role enum. The
 /// build-time accumulators are deliberately left without Q_PROPERTY so they stay
 /// invisible to the model and to QML.
 struct TimetableStop {
@@ -34,9 +34,9 @@ struct TimetableStop {
 public:
     QString stationShortCode;
     QString stationName;          ///< resolved from station metadata; falls back to code
-    QString scheduledArrival;     ///< local "HH:mm", empty for the origin
-    QString estimatedArrival;     ///< local "HH:mm", empty when same as scheduled / unknown
-    QString scheduledDeparture;   ///< local "HH:mm", empty for the destination
+    QString scheduledArrival;     ///< local clock time (system locale), empty for the origin
+    QString estimatedArrival;     ///< local clock time (system locale), empty when same as scheduled / unknown
+    QString scheduledDeparture;   ///< local clock time (system locale), empty for the destination
     QString estimatedDeparture;
     int delayMinutes = 0;         ///< latest known difference (departure preferred)
     QString track;                ///< commercial track, may be empty
