@@ -8,6 +8,13 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## v0.2.1 release (2027-01-02)
+
+### ♻️ Changes
+- [x] `project(VERSION)` 0.2.0 → 0.2.1.
+
+---
+
 ## Bundled MapLibre QML plugin on macOS (2027-01-02)
 
 ### 🐛 Bug fixes
