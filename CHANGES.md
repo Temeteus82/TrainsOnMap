@@ -8,6 +8,15 @@ Legend: ✨ feature · 🐛 bug fix · ♻️ change/refactor · ✅ verificatio
 
 ---
 
+## Bundled MapLibre QML plugin on macOS (2027-01-02)
+
+### 🐛 Bug fixes
+- [x] The macOS app loaded MapLibre's QML plugin from the build machine's QMapLibre
+      install instead of its own copy, because Qt's generated `qt.conf` ended up in
+      the bundle. It is no longer generated there.
+
+---
+
 ## Stale delay forecasts in the open timetable (2026-12-31)
 
 ### 🐛 Bug fixes
