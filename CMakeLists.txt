@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum macOS version")
 
 project(TrainsOnMap
-    VERSION 0.2.0
+    VERSION 0.2.1
     DESCRIPTION "Live Finnish train positions and track geometry on a Qt6 map"
     LANGUAGES CXX)
 
