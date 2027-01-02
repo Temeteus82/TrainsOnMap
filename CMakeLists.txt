@@ -125,7 +125,16 @@ qt_add_executable(TrainsOnMap
 set_source_files_properties(qml/Theme.qml     PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/TypeScale.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
+# Qt generates a development qt.conf that lists the build machine's QML import
+# paths. On macOS it lands inside the deployed .app, which then loads MapLibre's
+# QML plugin from the QMapLibre install instead of the bundled copy.
+set(_no_qtconf "")
+if(APPLE)
+    set(_no_qtconf NO_GENERATE_QTCONF)
+endif()
+
 qt_add_qml_module(TrainsOnMap
+    ${_no_qtconf}
     URI TrainsOnMap
     VERSION 1.0
     QML_FILES
@@ -289,6 +298,9 @@ if(APPLE)
         COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:TrainsOnMap>/styles"
         COMMAND ${CMAKE_COMMAND} -E create_symlink
                 ../Resources/styles "$<TARGET_FILE_DIR:TrainsOnMap>/styles"
+        # Left by builds from before NO_GENERATE_QTCONF (see qt_add_qml_module).
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+                "$<TARGET_BUNDLE_CONTENT_DIR:TrainsOnMap>/Resources/qt.conf"
         COMMENT "Copying basemap styles into the bundle's Resources"
         VERBATIM)
 else()
